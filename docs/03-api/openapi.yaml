@@ -1021,6 +1021,24 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
 
   # ---------------------------------------------------------------- Audit
+  /api/v1/stats:
+    get:
+      tags: [Stats]
+      operationId: getStats
+      summary: Statistics dashboard (US-16)
+      description: "Roles: admin and guidance see all sections; anyone else only the sections they advise (empty if none). Attendance rate counts present and late as attended. Anecdote category is the human override, else the latest AI category, else `unclassified`."
+      x-roles: [admin, guidance, adviser]
+      responses:
+        "200":
+          description: Counts, no student names.
+          content:
+            application/json:
+              example:
+                data:
+                  attendance: [{ section_id: 5, section: "Grade 8 - Rizal", month: "2026-11", present: 30, late: 6, absent: 4, excused: 0, rate: 0.9 }]
+                  anecdotes: [{ month: "2026-11", category: attendance_tardiness, count: 3 }]
+                  flags: { pending: 2, confirmed: 1, dismissed: 1 }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
   /api/v1/audit-logs:
     get:
       tags: [Audit]
