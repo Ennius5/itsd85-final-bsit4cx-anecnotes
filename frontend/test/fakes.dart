@@ -27,13 +27,59 @@ class BrokenTokenStore extends MemoryTokenStore {
 
 /// A tiny in-memory stand-in for the Anecnotes API.
 class FakeServer {
-  FakeServer({this.role = 'teacher', this.userId = 1});
+  FakeServer({this.role = 'teacher', this.userId = 1, this.adviser = false});
 
   final String role;
   final int userId;
+
+  /// Signs in as the adviser of 8-Rizal.
+  final bool adviser;
   final requests = <http.Request>[];
   final anecdotes = <Map<String, dynamic>>[];
   final confirmedImports = <String>[];
+
+  /// Sections visible to this user, and one section's students.
+  late final sections = <Map<String, dynamic>>[
+    if (role != 'teacher' || userId == 1) section(),
+  ];
+  final enrollments = <Map<String, dynamic>>[
+    enrollment(7, 'Dela Cruz', 'Juan', 'M'),
+    enrollment(8, 'Reyes', 'Ana', 'F'),
+    enrollment(9, 'Abad', 'Pedro', 'M', status: 'transferred'),
+  ];
+  final savedStudents = <Map<String, dynamic>>[];
+  final savedSections = <Map<String, dynamic>>[];
+
+  static Map<String, dynamic> section({int id = 5, String name = 'Rizal', int? adviserId = 1}) => {
+        'id': id,
+        'school_year_id': 1,
+        'grade_level': 8,
+        'name': name,
+        'label': '8-$name',
+        'adviser_id': adviserId,
+        'adviser': adviserId == null ? null : {'id': adviserId, 'name': 'Maria Santos'},
+        'school_year': '2026-2027',
+        'student_count': 2,
+        'seat_rows': 6,
+        'seat_cols': 7,
+      };
+
+  static Map<String, dynamic> enrollment(int id, String last, String first, String sex, {String status = 'active'}) => {
+        'id': id + 100,
+        'status': status,
+        'seat_row': null,
+        'seat_col': null,
+        'enrolled_on': '2026-06-15',
+        'student': {
+          'id': id,
+          'lrn': '99990000000$id',
+          'last_name': last,
+          'first_name': first,
+          'middle_name': null,
+          'sex': sex,
+          'birthdate': '2012-05-01',
+        },
+      };
 
   static Map<String, dynamic> sf1Preview({String section = 'Sampaguita', String? fileYear = '2026-2027'}) => {
         'import_id': 'imp-1',
@@ -93,7 +139,14 @@ class FakeServer {
       return json({'token': 'tok', 'user': _user()});
     }
     if (request.headers['Authorization'] != 'Bearer tok') return json({'message': 'Unauthenticated.'}, 401);
-    if (path == '/auth/me') return json({..._user(), 'advised_sections': []});
+    if (path == '/auth/me') {
+      return json({
+        ..._user(),
+        'advised_sections': [
+          if (adviser) {'id': 5, 'label': '8-Rizal'},
+        ],
+      });
+    }
     if (path == '/auth/logout') return http.Response('', 204);
     if (path == '/imports/sf1') {
       final form = request.body;
@@ -117,6 +170,43 @@ class FakeServer {
       confirmedImports.add(confirm.group(1)!);
       return json({'section_id': 5, 'section_created': true, 'students_created': 1, 'enrollments_created': 2, 'transferred': 0});
     }
+    if (path == '/sections' && request.method == 'GET') {
+      return json({'data': sections, 'meta': {'current_page': 1, 'last_page': 1, 'total': sections.length}});
+    }
+    if (path == '/sections' && request.method == 'POST') {
+      savedSections.add(body);
+      final s = section(id: 6, name: body['name'] as String, adviserId: body['adviser_id'] as int?);
+      sections.add(s);
+      return json({'data': s}, 201);
+    }
+    final sectionMatch = RegExp(r'^/sections/(\d+)$').firstMatch(path);
+    if (sectionMatch != null) {
+      final s = sections.firstWhere((x) => '${x['id']}' == sectionMatch.group(1));
+      if (request.method == 'PATCH') {
+        savedSections.add(body);
+        s.addAll(section(id: s['id'] as int, name: body['name'] as String, adviserId: body['adviser_id'] as int?));
+      }
+      return json({'data': {...s, 'enrollments': enrollments}});
+    }
+    if (path == '/users') {
+      return json({
+        'data': [
+          {'id': 1, 'name': 'Maria Santos', 'email': 'adviser@demo.test', 'role': 'teacher', 'is_active': true},
+          {'id': 4, 'name': 'Jose Rizal', 'email': 'jose@demo.test', 'role': 'teacher', 'is_active': true},
+        ],
+        'meta': {'current_page': 1, 'last_page': 1, 'total': 2},
+      });
+    }
+    final studentMatch = RegExp(r'^/students(?:/(\d+))?$').firstMatch(path);
+    if (studentMatch != null && request.method != 'GET') {
+      savedStudents.add({'id': studentMatch.group(1), 'method': request.method, ...body});
+      if (request.method == 'DELETE') return http.Response('', 204);
+      return json({'data': enrollments.first['student']}, request.method == 'POST' ? 201 : 200);
+    }
+    if (studentMatch?.group(1) != null) {
+      final e = enrollments.firstWhere((x) => '${(x['student'] as Map)['id']}' == studentMatch!.group(1));
+      return json({'data': e['student']});
+    }
     if (path == '/students') {
       return json({
         'data': [
@@ -126,7 +216,9 @@ class FakeServer {
       });
     }
     if (path == '/anecdotes' && request.method == 'GET') {
-      return json({'data': anecdotes, 'meta': {'current_page': 1, 'last_page': 1, 'total': anecdotes.length}});
+      final sid = request.url.queryParameters['student_id'];
+      final list = sid == null ? anecdotes : anecdotes.where((a) => '${a['student_id']}' == sid).toList();
+      return json({'data': list, 'meta': {'current_page': 1, 'last_page': 1, 'total': list.length}});
     }
     if (path == '/anecdotes' && request.method == 'POST') {
       final a = anecdote(id: body['id'] as String, authorId: userId, description: body['description'] as String, analysis: {'status': 'pending', 'label': 'Analysis pending'});

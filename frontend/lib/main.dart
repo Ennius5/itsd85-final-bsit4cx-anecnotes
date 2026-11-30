@@ -4,7 +4,7 @@ import 'api/anecdote_repository.dart';
 import 'api/api_client.dart';
 import 'app_scope.dart';
 import 'auth/auth_controller.dart';
-import 'screens/anecdote_list_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 
 void main() {
@@ -41,7 +41,7 @@ class AnecnotesApp extends StatelessWidget {
           builder: (context, _) => switch (auth.status) {
             AuthStatus.unknown => const Scaffold(body: Center(child: CircularProgressIndicator())),
             AuthStatus.signedOut => const LoginScreen(),
-            AuthStatus.signedIn => const AnecdoteListScreen(),
+            AuthStatus.signedIn => const HomeShell(),
           },
         ),
       ),

@@ -1204,6 +1204,10 @@ components:
         adviser_id: { type: [integer, "null"] }
         seat_rows: { type: integer }
         seat_cols: { type: integer }
+        label: { type: string, description: 'e.g. "8-Rizal"' }
+        adviser: { type: [object, "null"], properties: { id: { type: integer }, name: { type: string } } }
+        school_year: { type: string, example: 2026-2027 }
+        student_count: { type: integer, description: Active enrollments }
     SectionInput:
       type: object
       properties:

@@ -3,8 +3,10 @@
 use App\Http\Controllers\AnecdoteController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\SectionController;
 use App\Http\Controllers\Sf1ImportController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -20,8 +22,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/imports/sf1', [Sf1ImportController::class, 'preview'])->name('imports.sf1.preview');
         Route::post('/imports/sf1/{import}/confirm', [Sf1ImportController::class, 'confirm'])->whereUuid('import')->name('imports.sf1.confirm');
 
-        Route::get('/students', [StudentController::class, 'index'])->name('students.index');
-        Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+
+        Route::apiResource('sections', SectionController::class);
+        Route::apiResource('students', StudentController::class);
 
         Route::apiResource('anecdotes', AnecdoteController::class);
         Route::post('/anecdotes/{anecdote}/resolve', [AnecdoteController::class, 'resolve'])->name('anecdotes.resolve');

@@ -32,7 +32,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(store.token, 'tok');
-      expect(find.text('Anecdotes'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Anecdotes'), findsOneWidget);
       expect(find.text('Dela Cruz, Juan'), findsOneWidget);
       expect(find.textContaining('Aggression / bullying · Medium'), findsOneWidget);
 
@@ -133,6 +133,8 @@ void main() {
     testWidgets('guidance resolves an anecdote with a note', (tester) async {
       final server = FakeServer(role: 'guidance', userId: 3)..anecdotes.add(FakeServer.anecdote());
       await tester.pumpWidget(server.app(signedIn: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tab-anecdotes'))); // guidance starts on Sections
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Dela Cruz, Juan'));

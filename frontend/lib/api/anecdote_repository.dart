@@ -10,12 +10,13 @@ class AnecdoteRepository {
   final ApiClient _api;
   static const _uuid = Uuid();
 
-  Future<Paged<Anecdote>> list({int page = 1, String? query, String? status}) async {
+  Future<Paged<Anecdote>> list({int page = 1, String? query, String? status, int? studentId}) async {
     final j = await _api.get('/anecdotes', query: {
       'page': '$page',
       'per_page': '20',
       if (query != null && query.isNotEmpty) 'q': query,
       'status': ?status,
+      if (studentId != null) 'student_id': '$studentId',
     });
     final meta = j['meta'] as Map<String, dynamic>;
     return Paged(

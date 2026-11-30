@@ -8,8 +8,8 @@ import '../app_scope.dart';
 import '../models/models.dart';
 import '../widgets/analysis_card.dart';
 import 'anecdote_detail_screen.dart';
+import '../widgets/account_menu.dart';
 import 'anecdote_form_screen.dart';
-import 'sf1_import_screen.dart';
 
 /// Home: the anecdotes this user may see, newest first (US-10, US-12).
 class AnecdoteListScreen extends StatefulWidget {
@@ -93,34 +93,14 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = AppScope.of(context).auth;
-    final user = auth.user!;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Anecdotes'),
-        actions: [
-          PopupMenuButton<String>(
-            key: const Key('account-menu'),
-            icon: const Icon(Icons.account_circle),
-            onSelected: (v) {
-              if (v == 'signout') auth.signOut();
-              if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                enabled: false,
-                child: Text('${user.name}\n${user.roleLabel}'
-                    '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}'),
-              ),
-              if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
-              const PopupMenuItem(value: 'signout', child: Text('Sign out')),
-            ],
-          ),
-        ],
+        actions: const [AccountMenu()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('new-anecdote'),
+        heroTag: 'fab-anecdotes',
         onPressed: _openNew,
         icon: const Icon(Icons.add),
         label: const Text('Anecdote'),
