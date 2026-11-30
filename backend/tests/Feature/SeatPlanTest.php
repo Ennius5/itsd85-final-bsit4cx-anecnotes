@@ -80,8 +80,9 @@ it('lets admins arrange any section, but not other teachers or guidance', functi
 it('returns the seats with the section', function () {
     Sanctum::actingAs($this->adviser);
 
-    $this->getJson("/api/v1/sections/{$this->section->id}")
-        ->assertJsonPath('data.seat_rows', 6)
-        ->assertJsonPath('data.enrollments.0.seat_row', 1)
-        ->assertJsonPath('data.enrollments.0.seat_col', 1);
+    $res = $this->getJson("/api/v1/sections/{$this->section->id}")->assertJsonPath('data.seat_rows', 6);
+
+    // Order depends on the factory's random sex and surname, so find Juan by id.
+    $juan = collect($res->json('data.enrollments'))->firstWhere('id', $this->juan->id);
+    expect([$juan['seat_row'], $juan['seat_col']])->toBe([1, 1]);
 });

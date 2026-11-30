@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/school_repository.dart';
 import '../app_scope.dart';
 import '../widgets/seat_plan_view.dart';
+import 'roll_call_screen.dart';
 import 'section_form_dialog.dart';
 import 'student_form_screen.dart';
 import 'student_screen.dart';
@@ -171,6 +172,21 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
             '${detail.enrollments.where((e) => e.isActive && e.learner.sex == 'F').length} female)',
           ),
         ),
+        if (active.isNotEmpty || detail.enrollments.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                key: const Key('open-attendance'),
+                onPressed: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RollCallScreen(detail: detail)));
+                },
+                icon: const Icon(Icons.fact_check_outlined),
+                label: Text(_canArrange ? 'Take attendance' : 'View attendance'),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: SegmentedButton<bool>(
