@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:anecnotes/screens/section_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 
 import 'fakes.dart';
 
@@ -13,6 +15,7 @@ Future<void> openRizal(WidgetTester tester, FakeServer server) async {
 }
 
 void main() {
+  sf2Tests();
   testWidgets('an adviser starts on their sections and sees the roster, males first', (tester) async {
     final server = FakeServer(adviser: true);
     await tester.pumpWidget(server.app(signedIn: true));
@@ -136,5 +139,30 @@ void main() {
     expect(patch.url.path, endsWith('/students/7'));
     expect(jsonDecode(patch.body), {'enrollment_status': 'transferred'});
     expect(find.text('Marked transferred.'), findsOneWidget);
+  });
+}
+
+void sf2Tests() {
+  testWidgets('the adviser exports SF2 for a month; the signed link opens in the browser', (tester) async {
+    final opened = <Uri>[];
+    openExternalUrl = (url) async {
+      opened.add(url);
+      return true;
+    };
+    final server = FakeServer(adviser: true);
+    await openRizal(tester, server);
+
+    await tester.tap(find.byKey(const Key('export-sf2')));
+    await tester.pumpAndSettle();
+    final month = DateFormat('yyyy-MM').format(DateTime.now());
+    await tester.tap(find.byKey(Key('sf2-$month')));
+    await tester.pumpAndSettle();
+
+    expect(opened.single.toString(), 'http://test/api/v1/sf2-download/5?month=$month&signature=abc');
+  });
+
+  testWidgets('guidance does not see the SF2 export', (tester) async {
+    await openRizal(tester, FakeServer(role: 'guidance', userId: 3));
+    expect(find.byKey(const Key('export-sf2')), findsNothing);
   });
 }

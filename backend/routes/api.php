@@ -7,6 +7,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\SeatPlanController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\Sf1ImportController;
+use App\Http\Controllers\Sf2ExportController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -16,6 +17,7 @@ Route::get('/health', HealthController::class)->name('health');
 
 Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login');
+    Route::get('/sf2-download/{section}', [Sf2ExportController::class, 'signedDownload'])->middleware('signed:relative')->name('sf2.download');
 
     Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, 'throttle:api'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
@@ -28,6 +30,8 @@ Route::prefix('v1')->group(function () {
 
         Route::apiResource('sections', SectionController::class);
         Route::put('/sections/{section}/seat-plan', SeatPlanController::class)->name('sections.seat-plan');
+        Route::get('/sections/{section}/sf2', [Sf2ExportController::class, 'export'])->name('sections.sf2');
+        Route::get('/sections/{section}/sf2-link', [Sf2ExportController::class, 'link'])->name('sections.sf2-link');
 
         Route::get('/attendance-sessions', [AttendanceSessionController::class, 'index'])->name('attendance.index');
         Route::post('/attendance-sessions', [AttendanceSessionController::class, 'store'])->name('attendance.store');
