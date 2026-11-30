@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -12,7 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $seat_row
  * @property int|null $seat_col
  * @property string $status
+ * @property Carbon $enrolled_on
  * @property Section $section
+ * @property Student|null $student
  */
 class Enrollment extends Model
 {
