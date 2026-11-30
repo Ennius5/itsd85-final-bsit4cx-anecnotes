@@ -45,3 +45,41 @@ docker compose logs quicktunnel | Select-String trycloudflare   # find the publi
 docker compose exec api php artisan db:seed --force      # (re)load demo accounts
 docker compose ps
 ```
+
+## Backup and restore (D2, D4)
+
+Backups are plain-SQL `pg_dump` files in `C:\anecnotes\backups` on the server, named `anecnotes_YYYY-MM-DD_HHmm.sql`. The newest 14 are kept. They contain personal data: keep them on the server or on encrypted media, never in the repository.
+
+**Back up now:**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\backup.ps1
+```
+
+**Back up daily at 6 PM** (run once, in PowerShell as the user who runs Docker):
+
+```powershell
+$repo = (Resolve-Path .).Path
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$repo\deploy\backup.ps1`""
+Register-ScheduledTask -TaskName 'Anecnotes backup' -Action $action -Trigger (New-ScheduledTaskTrigger -Daily -At 6pm)
+```
+
+**Test a backup** without touching the live data: it restores into a scratch database, prints row counts next to the live ones, then drops the scratch database.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\restore.ps1 -File C:\anecnotes\backups\<file>.sql -Test
+```
+
+**Restore for real** (replaces the live data; stop the app first so nothing writes meanwhile):
+
+```powershell
+docker compose stop api queue
+powershell -ExecutionPolicy Bypass -File deploy\restore.ps1 -File C:\anecnotes\backups\<file>.sql -Live
+docker compose start api queue
+```
+
+### Restore test record
+
+| Date | Backup file | Method | Rows checked | Result |
+|---|---|---|---|---|
+| 2026-11-30 19:31 | `anecnotes_2026-11-30_1929.sql` (70 KB) | `restore.ps1 -Test` into `anecnotes_restore_test` | All 17 tables, e.g. users 5, sections 3, students 106, enrollments 106, anecdotes 2, ai_analyses 14, audit_logs 36 | Restored counts equal live counts |
