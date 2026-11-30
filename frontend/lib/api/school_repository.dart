@@ -55,9 +55,15 @@ class Enrollment {
   Enrollment.fromJson(Map<String, dynamic> j)
       : id = j['id'] as int,
         status = j['status'] as String,
+        seatRow = j['seat_row'] as int?,
+        seatCol = j['seat_col'] as int?,
         learner = Learner.fromJson(j['student'] as Map<String, dynamic>);
 
   final int id;
+
+  /// 1-based; row 1 is the front of the classroom. Null when unseated.
+  final int? seatRow;
+  final int? seatCol;
 
   /// active | transferred | dropped
   final String status;
@@ -106,6 +112,16 @@ class SchoolRepository {
   }
 
   Future<void> deleteSection(int id) => api.delete('/sections/$id');
+
+  /// Replaces the seat plan. [seats] maps enrollment id to (row, col); missing students become unseated.
+  Future<void> saveSeatPlan(int sectionId, {required int rows, required int cols, required Map<int, (int, int)> seats}) =>
+      api.put('/sections/$sectionId/seat-plan', {
+        'seat_rows': rows,
+        'seat_cols': cols,
+        'seats': [
+          for (final MapEntry(key: id, value: (r, c)) in seats.entries) {'enrollment_id': id, 'seat_row': r, 'seat_col': c},
+        ],
+      });
 
   /// Active teachers, for choosing an adviser. Admins only.
   Future<List<StaffMember>> teachers() async {
