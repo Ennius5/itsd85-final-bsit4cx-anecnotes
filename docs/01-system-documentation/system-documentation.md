@@ -1,0 +1,757 @@
+<div class="title-page" markdown="1">
+
+# Anecnotes: An AI-Assisted Anecdotal Record and Attendance System with Repeated-Behavior Detection for Valencia National High School {.unnumbered .notoc}
+
+**System Documentation (Technical Manual)**
+
+ITSD 85 – Special Topics in Software Development · Final Project
+
+Ethan H. Campomanes · BSIT 4Cx
+
+College of Information Sciences and Computing
+
+AY 2026–2027, First Semester · Version 1.0 draft (2026-12-01)
+
+</div>
+
+<div class="page" markdown="1">
+
+## Approval Sheet {.unnumbered}
+
+This system documentation, entitled **"Anecnotes: An AI-Assisted Anecdotal Record and Attendance System with Repeated-Behavior Detection for Valencia National High School,"** prepared and submitted by **Ethan H. Campomanes** in partial fulfillment of the requirements of ITSD 85 – Special Topics in Software Development, has been examined and is recommended for acceptance and approval.
+
+<br><br><br>
+
+\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+Instructor, ITSD 85
+
+Date: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+
+</div>
+
+## Abstract {.unnumbered}
+
+Teachers at Valencia National High School keep anecdotal records and attendance on paper and in spreadsheets. Advisers copy attendance into DepEd School Form 2 (SF2) by hand, and the guidance office receives anecdotes in batches, so a student's repeated behavior, spread across several teachers' notes, is noticed late. This project developed **Anecnotes**, a web and Android system built from one Flutter codebase on a Laravel 12 REST API and PostgreSQL 17, deployed with Docker Compose and a GitHub Actions pipeline. Advisers take roll call on a seat plan with a 15-minute correction window and export SF2 from the recorded attendance; administrators import SF1 class lists, manage sections and accounts, and read an append-only audit log. Teachers write anecdotes that a generative AI language model, reached through one OpenAI-compatible client with a main provider (Groq) and a fallback (OpenRouter), classifies by category and severity after student names are redacted. A rule engine raises a behavior flag when a student has three or more anecdotes of one category within 30 days or any high-severity anecdote, and the guidance counselor confirms or dismisses each flag, helped by an AI summary that cites its source anecdotes. Every AI call is logged with provider, model, outcome and latency, and AI output is labeled machine-generated and never decides on its own. The backend has 98 automated feature and unit tests and the client 50 widget tests, all run on every pull request. **TODO (M5): one sentence each on the AI evaluation (macro F1, flag precision/recall, latency) and on user acceptance testing (SUS mean, ISO/IEC 25010 mean, n ≥ 5).** The offline-first Android mode was deferred and is reported as a known issue and future work.
+
+**Keywords:** anecdotal records, attendance, DepEd school forms, generative AI, text classification, behavior early warning, Flutter, Laravel
+
+## Acknowledgment {.unnumbered}
+
+**TODO (author):** thank the instructor, the Valencia National High School teachers and guidance staff who were consulted and who took part in user acceptance testing, and anyone else who helped.
+
+<div class="toc-placeholder"></div>
+
+## List of Figures {.unnumbered}
+
+1. Figure 3.1 Use case diagram
+2. Figure 4.1 System architecture
+3. Figure 4.2 Deployment diagram
+4. Figure 4.3 Entity-relationship diagram
+5. Figure 4.4 Sequence diagram: sign in
+6. Figure 4.5 AI integration data flow
+7. Figure 4.6 Wireframes
+8. Figure 7.1 CI/CD pipeline
+
+## List of Tables {.unnumbered}
+
+1. Table 1.1 Definition of terms
+2. Table 2.1 Comparison of existing systems with Anecnotes
+3. Table 3.1 Roles and permissions matrix
+4. Table 3.2 Non-functional requirements
+5. Table 3.3 Requirements traceability matrix
+6. Table 4.1 API design summary
+7. Table 5.1 Technology stack
+8. Table 6.1 Automated test summary
+9. Table 6.2 AI integration evaluation (T5)
+10. Table 6.3 SUS and ISO/IEC 25010 results
+11. Table 7.1 Environment variables
+12. Table 8.1 Objectives versus results
+
+# Introduction
+
+## Background of the Study
+
+In Philippine public high schools, two record-keeping tasks take a large share of a teacher's non-teaching time. The first is attendance. Advisers check attendance every school day and, at the end of each month, transcribe it into the Department of Education (DepEd) **School Form 2 (SF2)**, the Daily Attendance Report of Learners. The class list itself comes from **School Form 1 (SF1)**, the School Register, exported from DepEd's Learner Information System. The second is anecdotal records: short, factual notes that a teacher writes about a learner's behavior, such as tardiness, disruption, conflict with classmates or signs that the learner needs support. These notes are the guidance office's main evidence when it decides to call in a learner and their parents.
+
+At Valencia National High School both tasks are done on paper and in personal spreadsheets. A learner who is late to three different teachers' classes in one month appears in three separate notebooks, so the pattern is seen only when the notes reach the guidance office, often at the end of a grading period. Classrooms do not have reliable internet, and teachers pay for their own mobile data.
+
+Generative AI language models can now read short free-text notes in English and Filipino and assign them to categories with useful accuracy, and free tiers of hosted models make this affordable for a school project. Combined with a simple, explainable counting rule, they can bring repeated behavior to a counselor's attention weeks earlier, while the counselor keeps the decision.
+
+## Statement of the Problem
+
+The general problem is that attendance and anecdotal records at Valencia National High School are scattered, slow to compile and difficult to analyze, so repeated student behavior is identified late. Specifically:
+
+1. Advisers spend time each month copying attendance into SF2 by hand, which invites transcription errors.
+2. Attendance can be changed after the fact without a record of who changed it and why.
+3. Anecdotes from different teachers about the same learner are not brought together, so patterns are noticed late.
+4. Notes are written in free text with no consistent category or severity, which makes them hard to count or compare.
+5. Access to sensitive learner records is not controlled by role, and there is no audit trail, contrary to the principles of the Data Privacy Act of 2012 (RA 10173) [1].
+
+## Objectives of the Study
+
+**General objective.** To develop, deploy and evaluate Anecnotes, a web and Android system that centralizes anecdotal records and attendance and uses an AI language model to detect repeated student behavior.
+
+**Specific objectives.**
+
+1. Enforce three roles (Admin, Adviser/Teacher, Guidance) on the server.
+2. Import SF1 class lists and export SF2 attendance, with roll call in 5 taps or fewer, online or offline.
+3. Classify anecdotes by category and severity with a macro F1-score of at least 0.75 on at least 60 labeled test anecdotes.
+4. Flag repeated behavior for counselor confirmation, with flag precision and recall of at least 0.80.
+5. Reach a System Usability Scale (SUS) score of at least 68 and an ISO/IEC 25010 mean of at least 3.40 with at least 5 users.
+
+## Scope and Limitations
+
+**Scope.** Anecnotes covers anecdotal records with AI classification, human correction and resolution; daily attendance by seat-plan roll call with a 15-minute correction window, timed by the phone's clock with both device and server times logged; SF1 import and SF2 export; repeated-behavior flags with AI summaries for the guidance office; a statistics dashboard; account management; an append-only audit log; and a web client and an Android client built from one Flutter codebase. The system is deployed on one server with Docker Compose and reached over HTTPS through a Cloudflare tunnel.
+
+**Limitations.**
+
+1. The system follows the SF1 and SF2 layouts used by Valencia National High School and has not been tested with other schools' variants of the forms.
+2. **The offline-first Android mode in the approved proposal was not delivered in v1.0.** The Android app works online only; the server-side groundwork (client-generated IDs, idempotent saves, device timestamps) is in place. See Section 7.6.
+3. The demonstration uses free-tier hosted AI models with daily request limits, which can be rate-limited or retired without notice. Only synthetic data is ever sent to them. Real school use should run an open-weight model on the school's own server.
+4. Grouping anecdotes by similar wording (PostgreSQL `pg_trgm`) was designed but not implemented; flags use the AI category and severity only.
+5. The demonstration server is a laptop reached through a temporary Cloudflare quick-tunnel URL, because the project had no budget for a domain name.
+6. Out of scope: student and parent accounts, grades, biometrics, automatic disciplinary decisions, offline use of the web app, and iOS.
+
+## Significance of the Study
+
+- **Advisers** save the monthly hours spent copying attendance into SF2 and take roll call on a seat plan in a few taps.
+- **Subject teachers** record an incident in under a minute, from a phone or a computer.
+- **Guidance counselors** see repeated behavior as it forms, with the evidence attached, and can intervene early instead of at the end of the term.
+- **School administrators** gain role-based access control and an audit trail over sensitive learner data, which supports compliance with RA 10173.
+- **Learners** benefit from earlier, better-informed support.
+- **Future developers** get a documented, tested reference for integrating hosted or local language models into a school system responsibly: with redaction, logging, fallback and a human decision.
+
+## Definition of Terms
+
+*Table 1.1 Definition of terms*
+
+| Term | Definition |
+|---|---|
+| Anecdotal record (anecdote) | A short, factual, dated note by a teacher about a learner's observed behavior and the action taken. |
+| SF1 / SF2 | DepEd School Form 1 (School Register) and School Form 2 (Daily Attendance Report of Learners). |
+| Adviser | A teacher assigned to a section, responsible for its attendance. |
+| Guidance | The guidance counselor role, which reviews anecdotes and behavior flags. |
+| Behavior flag | A system alert that a learner shows a repeated pattern (3 or more anecdotes of one category within 30 days) or a high-severity incident. |
+| Correction window | The 15 minutes after a roll call is first saved, during which the adviser may still correct it. |
+| Clock skew | A difference of more than 10 minutes between the phone's clock and the server's clock when a roll call is saved. |
+| Generative AI language model (LLM) | A neural network that produces text; here used to classify anecdotes and summarize flagged learners. |
+| Redaction | Replacing learner names and identifiers with placeholders before text is sent to an AI service. |
+| Fallback provider | The backup AI service used when the main one fails or reaches its quota. |
+| Macro F1-score | The unweighted mean of per-class F1-scores, the harmonic mean of precision and recall [2]. |
+| REST API | An HTTP interface organized around resources [3]; here documented with OpenAPI 3.1 [4]. |
+| CI/CD | Continuous integration and continuous deployment: automatic testing of every change and automatic release of merged changes. |
+| SUS | System Usability Scale, a 10-item usability questionnaire scored 0–100 [5], [6]. |
+| ISO/IEC 25010 | The international product quality model for software and systems [7]. |
+
+# Review of Related Literature and Systems
+
+## Related Literature
+
+**TODO (M5, needs a literature search, not invented):** at least 15 sources overall with at least 8 from the last five years. Suggested topics and what each should support:
+
+1. Anecdotal records as evidence in guidance and counseling practice (Philippine context if possible), and DepEd policy on learner records and school forms.
+2. Early warning systems in schools based on attendance and behavior indicators, and their effect on intervention timing.
+3. Teacher workload from administrative paperwork in Philippine public schools.
+4. Use of large language models for short-text classification, including zero-shot and few-shot classification [8] and code-switched English–Filipino text.
+5. Responsible AI in education: human-in-the-loop decisions, transparency labeling and data minimization; privacy obligations under RA 10173 [1].
+6. Evaluation of usability and software quality with SUS [5], [6] and ISO/IEC 25010 [7].
+
+Each source should be summarized in two or three sentences, saying how it informed a design decision in Anecnotes (for example, why flags are confirmed by a counselor rather than acted on automatically).
+
+## Existing Similar Systems
+
+**DepEd Learner Information System (LIS).** DepEd's national system for learner enrollment and records, from which schools generate SF1. It holds official learner data but does not record daily attendance by seat plan or anecdotal behavior notes, and it has no behavior analysis.
+
+**PowerSchool Student Information System.** A commercial school information system used internationally that includes attendance and behavior incident logging, with reporting. It is designed for well-connected schools on paid licenses and does not produce DepEd school forms.
+
+**ClassDojo.** A widely used classroom app in which teachers award or deduct behavior points and communicate with parents. It encourages quick behavior recording but uses fixed point categories rather than narrative anecdotes, and it does not analyze patterns for a counselor.
+
+**SWIS (School-Wide Information System, PBISApps).** A web system for recording office discipline referrals in schools that use Positive Behavioral Interventions and Supports, with reports that reveal patterns by student, location and time. It relies on structured referral forms filled in by staff rather than free-text notes and is not localized to the Philippines.
+
+*Table 2.1 Comparison of existing systems with Anecnotes*
+
+| Feature | DepEd LIS | PowerSchool | ClassDojo | SWIS | **Anecnotes** |
+|---|---|---|---|---|---|
+| Daily attendance by teacher | – | ✓ | – | – | ✓ (seat plan) |
+| DepEd SF1 import / SF2 export | SF1 source | – | – | – | ✓ |
+| Free-text anecdotal records | – | Partial | – | – | ✓ |
+| Automatic category and severity | – | – | – | Manual | ✓ (AI, correctable) |
+| Repeated-behavior alerts for a counselor | – | Reports | – | Reports | ✓ (flags + AI summary) |
+| Role-based access and audit log | ✓ | ✓ | Partial | ✓ | ✓ |
+| Free to deploy on a school server | n/a | – | Free tier | – | ✓ (open-source stack) |
+| Android and web from one codebase | Web | Web + apps | Web + apps | Web | ✓ |
+
+**TODO:** confirm each cell against the current product documentation and cite it.
+
+## Synthesis
+
+Existing systems either hold official learner records without day-to-day behavior notes (LIS), track behavior through fixed categories or structured forms (ClassDojo, SWIS), or are commercial platforms that do not fit DepEd forms or a public-school budget (PowerSchool). None turns teachers' free-text anecdotes into consistent categories and alerts a counselor to repeated behavior. Anecnotes fills this gap by combining DepEd-form attendance with AI-assisted classification of narrative anecdotes and an explainable flag rule, while keeping the counselor as the decision maker and the data on the school's own server.
+
+# Requirements Specification
+
+## Users and Roles
+
+The system has three stored roles. An **Adviser** is a Teacher who is assigned to one or more sections; the adviser's extra permissions follow from that assignment, not from a separate role.
+
+- **Teacher:** writes, edits and deletes their own anecdotes; sees the AI category and severity.
+- **Adviser:** a teacher who additionally arranges the seat plan, takes roll call, exports SF2 and views statistics for their own sections.
+- **Guidance:** reads all anecdotes, corrects AI categories, resolves anecdotes, confirms or dismisses behavior flags, reads AI summaries and views statistics for all sections.
+- **Admin:** manages accounts, sections and students, imports SF1, corrects attendance after the window with a reason, reads the audit log and views all statistics.
+
+```mermaid
+flowchart LR
+  T([Teacher]):::actor
+  A([Adviser]):::actor
+  G([Guidance]):::actor
+  AD([Admin]):::actor
+  T --- UC1[Write / edit own anecdote]
+  T --- UC2[See AI category and severity]
+  T --- UC0[Sign in / change password]
+  A --- UC3[Arrange seat plan]
+  A --- UC4[Take roll call]
+  A --- UC5[Export SF2]
+  A --- UC6[View statistics]
+  G --- UC7[Correct category / resolve anecdote]
+  G --- UC8[Review behavior flags]
+  G --- UC9[Read AI summary]
+  G --- UC6
+  AD --- UC10[Manage accounts]
+  AD --- UC11[Manage sections and students]
+  AD --- UC12[Import SF1]
+  AD --- UC13[Correct attendance after window]
+  AD --- UC14[Read audit log]
+  AD --- UC6
+  A -. is a .-> T
+  classDef actor fill:#eef,stroke:#446;
+```
+
+*Figure 3.1 Use case diagram*
+
+*Table 3.1 Roles and permissions matrix (✓ allowed, O = own records or own sections only)*
+
+| Permission | Teacher | Adviser | Guidance | Admin |
+|---|---|---|---|---|
+| Sign in, change own password | ✓ | ✓ | ✓ | ✓ |
+| Create anecdote | ✓ | ✓ | ✓ | ✓ |
+| Edit / delete anecdote | O | O | – | ✓ (delete) |
+| Read anecdotes | O | O | ✓ | ✓ |
+| Correct AI category, resolve anecdote | – | – | ✓ | ✓ |
+| Review behavior flags, read AI summary | – | – | ✓ | ✓ |
+| Seat plan, roll call, SF2 export | – | O | – | ✓ |
+| Correct attendance after 15 minutes | – | – | – | ✓ (with reason) |
+| Statistics | – | O | ✓ | ✓ |
+| Manage sections, students, SF1 import | – | – | – | ✓ |
+| Manage accounts | – | – | – | ✓ |
+| Read audit log | – | – | – | ✓ |
+
+Every rule is enforced by the API on every request; the client only hides buttons for convenience.
+
+## Functional Requirements
+
+The functional requirements are written as eighteen user stories (US-01 to US-18) with acceptance criteria. They are reproduced in full below.
+
+<!-- include: design/user-stories.md -->
+
+## Non-Functional Requirements
+
+*Table 3.2 Non-functional requirements*
+
+| ID | Category | Requirement | How it is met |
+|---|---|---|---|
+| NFR-1 | Security | All traffic uses HTTPS; passwords are hashed with bcrypt; API access uses revocable bearer tokens. | Cloudflare tunnel TLS; Laravel `hashed` cast; Sanctum tokens. |
+| NFR-2 | Security | Role and section ownership checked server-side on every endpoint. | Controller checks; feature tests assert `403` for each role. |
+| NFR-3 | Security | Sign-in is rate-limited; the API is throttled per user. | 5 attempts per minute per email and IP; 120 requests per minute per user. |
+| NFR-4 | Security | Deactivated or locked accounts lose access at once. | Tokens revoked on change; `EnsureAccountIsActive` middleware. |
+| NFR-5 | Privacy | Only the minimum data is sent to AI services, with names redacted; only synthetic data in development, tests and demos. | `Redactor` service; synthetic SF1 and anecdotes (RA 10173 [1]). |
+| NFR-6 | Privacy | Every change to anecdotes, attendance, flags, accounts and AI use is audit-logged and cannot be edited. | `audit_logs` table, read-only endpoint. |
+| NFR-7 | Performance | An anecdote saves at once; AI analysis runs in the background. | Queue worker; anecdote returns `analysis.status: pending`. |
+| NFR-8 | Performance | API responses under 1 s for lists of 50 items on the demo server. | Pagination; indexes. **TODO:** measure. |
+| NFR-9 | Availability | The system keeps working when one or both AI providers fail. | Fallback provider; failures logged; anecdote still saved. |
+| NFR-10 | Availability | Data can be backed up and restored. | `backup.ps1` / `restore.ps1`; restore test recorded (Chapter 7). |
+| NFR-11 | Usability | Roll call in 5 taps or fewer; anecdote in under a minute; SUS ≥ 68. | Seat-plan roll call (all present by default). **TODO:** UAT. |
+| NFR-12 | Maintainability | Every change passes lint, static analysis and tests before merging. | GitHub Actions required checks. |
+
+## Requirements Traceability Matrix
+
+*Table 3.3 Requirements traceability matrix (requirement → API endpoint → screen → test)*
+
+| Story | API endpoint(s) | Screen | Automated tests |
+|---|---|---|---|
+| US-01 Sign in | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Sign-in | `AuthTest`, `app_test` |
+| US-02 Manage accounts | `GET/POST /users`, `PATCH /users/{id}` | Manage accounts | `UserManagementTest`, `accounts_test` |
+| US-03 Change password | `POST /auth/password` | Change password dialog | `ChangePasswordTest`, `change_password_test` |
+| US-04 Import SF1 | `POST /imports/sf1`, `POST /imports/sf1/{id}/confirm` | Import SF1 | `Sf1ImportTest`, `sf1_import_test` |
+| US-05 Seat plan | `PUT /sections/{id}/seat-plan` | Section → Seat plan | `SeatPlanTest`, `seat_plan_test` |
+| US-06 Sections and students | `/sections`, `/students` (CRUD) | Sections, Section detail, Student form | `SectionTest`, `sections_test` |
+| US-07 Roll call | `POST /attendance-sessions` | Roll call | `AttendanceTest`, `roll_call_test` |
+| US-08 Correction window | `POST /attendance-sessions` (re-save), `GET /attendance-sessions` | Roll call (⚠ clock) | `AttendanceTest` |
+| US-09 Export SF2 | `GET /sections/{id}/sf2`, `/sf2-link`, `/sf2-download/{id}` | Section → Export SF2 | `Sf2ExportTest` |
+| US-10 Write anecdote | `POST /anecdotes` | Anecdote form | `AnecdoteTest` |
+| US-11 Edit own anecdote | `PUT /anecdotes/{id}`, `DELETE /anecdotes/{id}` | Anecdote detail | `AnecdoteTest` |
+| US-12 AI category and severity | `GET /anecdotes/{id}/analysis` | Anecdote detail (analysis card) | `AiAnalysisTest`, `RedactorTest` |
+| US-13 Resolve anecdote | `POST /anecdotes/{id}/resolve`, `PUT /anecdotes/{id}` (override) | Anecdote detail | `AnecdoteTest` |
+| US-14 Behavior flags | `GET /behavior-flags`, `GET/PATCH /behavior-flags/{id}` | Flags, Flag detail | `BehaviorFlagTest`, `flags_test` |
+| US-15 AI summary | `GET /behavior-flags/{id}` (summary) | Flag detail (summary card) | `BehaviorFlagTest`, `flags_test` |
+| US-16 Statistics | `GET /stats` | Statistics | `StatsTest`, `stats_test` |
+| US-17 Audit log | `GET /audit-logs` | Audit log | `AuditLogTest`, `audit_log_test` |
+| US-18 Sync status | — (deferred with offline mode) | — | — |
+
+# System Design
+
+## Architecture
+
+Anecnotes follows a client–server architecture. The Flutter client (web and Android) talks only to the Laravel REST API; it never calls an AI provider. The API stores data in PostgreSQL, puts AI work on a database-backed queue, and a separate queue worker calls the AI providers through one OpenAI-compatible client. Caddy serves the compiled web client and proxies `/api` to the API container; Cloudflare's tunnel gives the server a public HTTPS address without opening ports.
+
+```mermaid
+flowchart TB
+  subgraph Clients
+    W[Flutter web app<br/>browser]
+    M[Flutter Android app]
+  end
+  subgraph Server["Docker Compose on the school server"]
+    P[Caddy reverse proxy<br/>serves web build]
+    API[Laravel 12 API<br/>Sanctum, controllers]
+    Q[Queue worker<br/>AnalyzeAnecdote, summaries]
+    DB[(PostgreSQL 17)]
+  end
+  subgraph AI["AI providers (OpenAI-compatible)"]
+    G[Groq — main]
+    O[OpenRouter — fallback]
+  end
+  CF[Cloudflare tunnel<br/>HTTPS]
+  W & M -->|HTTPS JSON| CF --> P -->|/api| API
+  API <--> DB
+  API -->|dispatch job| DB
+  Q <--> DB
+  Q -->|redacted text| G
+  Q -.->|on failure| O
+```
+
+*Figure 4.1 System architecture*
+
+```mermaid
+flowchart TB
+  subgraph Laptop["Demo server (Windows laptop, Docker Desktop)"]
+    direction TB
+    subgraph Compose["compose.yaml"]
+      db[db: postgres:17-alpine<br/>volume db-data]
+      api[api: PHP 8.2 / Laravel<br/>volume api-storage]
+      queue[queue: same image, queue:work]
+      web[web: Flutter web build]
+      proxy[proxy: caddy:2-alpine<br/>port HTTP_PORT 8088]
+      qt[quicktunnel: cloudflared]
+    end
+    runner[GitHub Actions self-hosted runner]
+  end
+  GH[GitHub: repository + Actions] -->|deploy job| runner -->|docker compose up --build| Compose
+  qt -->|outbound tunnel| CFE[Cloudflare edge<br/>*.trycloudflare.com]
+  Users[Teachers' phones and browsers] --> CFE
+  LAN[Phones on school Wi-Fi] -->|LAN :8088| proxy
+```
+
+*Figure 4.2 Deployment diagram*
+
+## Database Design
+
+The database has eleven main tables. Learners are linked to sections through enrollments, which also hold the seat. Attendance sessions and anecdotes use client-generated UUIDs so that a repeated save never creates a duplicate. The entity-relationship diagram (Figure 4.3) and the full data dictionary follow.
+
+<!-- include: design/erd.md -->
+
+## API Design Summary
+
+The API is versioned under `/api/v1`, uses JSON throughout, wraps single resources in `data` and paginates lists with `data` and `meta`. Errors share one shape, `{ "message": ..., "errors": { field: [...] } }`. The complete reference, generated from the OpenAPI 3.1 document [4] and checked against the code, is Appendix B.
+
+*Table 4.1 API design summary (38 operations)*
+
+| Area | Endpoints |
+|---|---|
+| System | `GET /api/health` |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` |
+| Users | `GET /users`, `POST /users`, `PATCH /users/{user}` |
+| School setup | `/sections` (list, create, show, update, delete), `PUT /sections/{id}/seat-plan`, `POST /imports/sf1`, `POST /imports/sf1/{id}/confirm` |
+| Students | `/students` (list, create, show, update, delete) |
+| Attendance | `GET/POST /attendance-sessions`, `GET /sections/{id}/sf2`, `GET /sections/{id}/sf2-link`, `GET /sf2-download/{id}` (signed) |
+| Anecdotes | `/anecdotes` (list, create, show, update, delete), `POST /anecdotes/{id}/resolve`, `GET /anecdotes/{id}/analysis` |
+| Behavior flags | `GET /behavior-flags`, `GET /behavior-flags/{id}`, `PATCH /behavior-flags/{id}` |
+| Statistics, Audit | `GET /stats`, `GET /audit-logs` |
+
+## User Interface Design
+
+The client has a bottom navigation bar with **Sections**, **Anecdotes** and, for guidance and admins, **Flags**; role-specific tools (SF1 import, accounts, audit log, statistics, change password) sit in the account menu. The M2 wireframes are reproduced below.
+
+<!-- include: design/wireframes.md -->
+
+**Wireframes versus final screens. TODO (M5):** for each wireframe, place the matching screenshot from the deployed system (sample data only) beside it and note any change, for example: roll call marks are cycled by tapping a seat; the AI result appears as a labeled card on the anecdote; flags are grouped in *To review*, *Confirmed* and *Dismissed* tabs.
+
+## Security Design
+
+**Authentication.** A user signs in with email and password. The API checks the password hash, the account's active and lock status and the rate limit, then issues a Laravel Sanctum personal access token, which the client stores in secure storage (Android Keystore-backed on the phone) and sends as `Authorization: Bearer`. Signing out revokes the token; changing a password revokes the user's other tokens; an admin's lock, deactivation or password reset revokes all of them.
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant C as Flutter client
+  participant A as Laravel API
+  participant D as PostgreSQL
+  U->>C: email + password
+  C->>A: POST /api/v1/auth/login
+  A->>A: rate limit (5/min per email+IP)
+  A->>D: find user by email
+  D-->>A: user (hash, role, is_active, locked_until)
+  alt wrong password, locked or inactive
+    A-->>C: 401 / 403 / 429
+    C-->>U: error message
+  else valid
+    A->>D: insert personal_access_token, update last_login_at, audit log
+    A-->>C: 200 { token, user { role, advised_sections } }
+    C->>C: store token in secure storage
+    C-->>U: home screen for the role
+  end
+  Note over C,A: every later request: Authorization: Bearer token<br/>middleware: auth:sanctum, EnsureAccountIsActive, throttle:api
+```
+
+*Figure 4.4 Sequence diagram: sign in*
+
+**Authorization rules.** Each controller action checks the caller's role and, where it applies, ownership: advisers act only on sections whose `adviser_id` is theirs; teachers edit and delete only anecdotes they wrote; guidance and admins read all anecdotes; only admins write users, sections, students and imports, read the audit log and edit attendance after the correction window (with a required reason). Signed SF2 download links carry the requesting user and expire after 5 minutes, and the role check is repeated on download.
+
+**Data protection.** Secrets (database password, AI keys, app key) live only in the server's `.env`, never in the repository or the client. The audit log records who did what, with old and new values, and has no update or delete endpoint.
+
+## Design of the Technology Integration
+
+The integrated technology is a generative AI language model used for two tasks: classifying each anecdote by category and severity, and summarizing a flagged learner's anecdotes for the counselor. Its full design (provider choice, redaction, prompt contract, flag rule, fallback, logging, evaluation plan and responsible use) is reproduced below.
+
+<!-- include: design/integration-design.md -->
+
+# Implementation
+
+## Technology Stack
+
+*Table 5.1 Technology stack*
+
+| Layer | Technology | Reason |
+|---|---|---|
+| Client | Flutter (Dart 3.13), Material 3; packages `http`, `flutter_secure_storage`, `file_picker`, `intl` | One codebase for web and Android; strong widget testing [9]. |
+| API | Laravel 12 on PHP 8.2; Sanctum 4 tokens; database queue | Mature, batteries-included framework with migrations, validation, queues and testing [10]. |
+| Spreadsheets | PhpSpreadsheet 5 | Reads SF1 and writes SF2 in the original Excel layout. |
+| API docs | Scramble (code-generated OpenAPI) + hand-maintained OpenAPI 3.1 | Live docs at `/api/docs`; examples and checks in the repository [4]. |
+| Database | PostgreSQL 17 | Reliable open-source RDBMS with UUIDs, time zones and JSON [11]. |
+| AI | Groq (main) and OpenRouter (fallback) through one OpenAI-compatible client; open-weight model such as Qwen2.5 recommended for on-premises use [12] | Free tiers for the demo; provider set by configuration, not code. |
+| Hosting | Docker Compose; Caddy 2; Cloudflare tunnel | Reproducible one-server deployment; HTTPS without a public IP [13]. |
+| CI/CD | GitHub Actions (hosted runners for checks, self-hosted runner for deploy) | Required checks on every PR; deploy on merge. |
+| Quality | Pest, Larastan (PHPStan), Laravel Pint; `flutter analyze`, `flutter test` | Tests, static analysis and consistent style. |
+
+## Project Structure
+
+```text
+itsd85-final-bsit4cx-anecnotes/
+├── backend/                Laravel API
+│   ├── app/Http/Controllers   one controller per resource (Anecdote, AttendanceSession, …)
+│   ├── app/Jobs               AnalyzeAnecdote (queued AI classification)
+│   ├── app/Models             Eloquent models (11 tables)
+│   ├── app/Services/Ai        AiClient, AnecdoteClassifier, Redactor
+│   ├── app/Services/Flags     FlagDetector, FlagSummarizer
+│   ├── app/Services/Sf1, Sf2  SF1 parser, SF2 writer
+│   ├── database/migrations    schema; seeders for demo accounts
+│   └── tests/Feature, Unit    Pest tests
+├── frontend/               Flutter client (lib/api, lib/screens, lib/widgets; test/)
+├── deploy/                 Caddyfile, backup/restore and runner scripts
+├── docs/                   design, user manual, API reference, paper, evaluation
+├── compose.yaml            db, api, queue, web, proxy, tunnel services
+└── .github/workflows/ci-cd.yml
+```
+
+## Key Modules and Algorithms
+
+**AI client with fallback (`AiClient`).** Sends an OpenAI-compatible chat-completion request to each configured provider in order. A provider is skipped on timeout, HTTP error, rate limit or an unparseable answer, and the next is tried; the fallback provider may hold a list of models, tried in turn. Every attempt is written to `ai_analyses` with provider, model, outcome (`ok`, `fallback_used`, `failed`), latency, attempt number and a SHA-256 hash of the input. If all providers fail, the anecdote stays saved and the job is retried later.
+
+**Redaction (`Redactor`).** Before any text leaves the server, every 12-digit number (an LRN) becomes `[LRN]`, and the names of the learners involved are replaced with placeholders, matched as whole words, case-insensitively and longest first (so "Dela Cruz" is replaced before "Cruz"). It is covered by its own unit tests.
+
+**Classification (`AnecdoteClassifier`, `AnalyzeAnecdote` job).** Asks the model for a JSON answer with one of eight categories, a severity (`low`, `medium`, `high`) and a confidence; the answer is validated against the enumerations before it is stored. A human override (`category_override`, `severity_override`) always wins over the AI.
+
+**Repeated-behavior detection (`FlagDetector`).** Runs after each analysis or override. For a learner, it takes each anecdote's final category and severity (override first, else the latest successful AI result) and:
+
+```text
+for each high-severity anecdote not yet in a high_severity flag:
+    create flag(trigger = high_severity, anecdotes = [it])
+for each category c:
+    window = anecdotes of category c with occurred_at in the last 30 days
+    if |window| >= 3:
+        if a pending count_rule flag for (student, c) exists: add the new anecdotes to it
+        else: create flag(trigger = count_rule, category = c, anecdotes = window)
+```
+
+**Flag summary (`FlagSummarizer`).** Sends the redacted anecdotes of a flag and asks for a short summary in which every sentence cites the anecdote numbers it is based on; citations are validated before the summary is shown, labeled machine-generated.
+
+**Attendance correction window.** On each save the server stores the phone time and its own receipt time. Edits are accepted within 15 minutes of the first save; after that, only an admin may edit, with a reason. If the phone and server clocks differ by more than 10 minutes the session is marked `clock_skew` for admin review. Every edit is audit-logged with old and new marks.
+
+```php
+// AttendanceSessionController (excerpt)
+$deviceTime = CarbonImmutable::parse($data['device_time']);
+$skewed = abs($now->diffInMinutes($deviceTime)) > config('attendance.clock_skew_minutes');
+```
+
+**SF1 import and SF2 export.** The SF1 parser reads the class list from the DepEd Excel layout, matches learners by LRN and shows a preview of new, matched and problem rows before anything is saved. The SF2 writer fills the monthly attendance grid and totals in the SF2 layout.
+
+## Coding Standards
+
+- PHP follows the Laravel preset of Laravel Pint (PSR-12 based) and passes Larastan (PHPStan) analysis; Dart follows `flutter_lints`, checked by `flutter analyze`.
+- Controllers validate input with Laravel validation rules and document role rules in their doc comments, which Scramble turns into API documentation.
+- Every feature ships with tests: Pest feature tests per endpoint (including `403` cases per role) and Flutter widget tests against a fake server.
+- Only synthetic data appears in code, tests, fixtures and demos.
+
+## Git Workflow and Branch Rules
+
+All work happens on short-lived branches (`feat/…`, `fix/…`, `docs/…`) and reaches `main` through a pull request. A GitHub ruleset on `main` blocks direct pushes and force-pushes and requires the `backend` and `frontend` checks to pass. Each pull request closes its GitHub issue, and issues move across a project board (To do → In progress → Review → Done). Merging to `main` triggers deployment. Commit messages are in the imperative mood and describe why a change was made.
+
+# Testing and Evaluation
+
+## Test Plan
+
+| Level | Tool | What is tested | When |
+|---|---|---|---|
+| Unit | Pest | Redaction, helpers | Every PR |
+| API / feature | Pest (SQLite locally, PostgreSQL in CI) | Every endpoint: success, validation `422`, role `403`, audit entries, AI fallback (with faked providers) | Every PR |
+| Static analysis | Larastan, Pint, `flutter analyze` | Types, style | Every PR |
+| Widget | `flutter test` with a fake API server | Each screen's main flows and role visibility | Every PR |
+| Smoke | Deploy job | `/api/health` reports the deployed commit | Every merge |
+| Manual end-to-end | Browser and Huawei Android 10 phone | Roll call, anecdote, flags, SF2 on the live system | Each milestone |
+| AI evaluation | Script over labeled synthetic anecdotes | Macro F1, flag precision/recall, latency (T5) | M5 |
+| Acceptance | SUS and ISO/IEC 25010 questionnaires | Usability and quality with ≥ 5 target users | M5 |
+
+## Automated Test Results
+
+*Table 6.1 Automated test summary (main branch, 2026-12-01)*
+
+| Suite | Tests | Assertions | Result |
+|---|---|---|---|
+| Backend feature and unit (Pest) | 98 | 459 | All pass |
+| Static analysis (Larastan) | — | — | No errors |
+| Flutter widget tests | 50 | — | All pass |
+| `flutter analyze` | — | — | No issues |
+
+The full test-case list with pass/fail is Appendix C. **TODO:** add a coverage summary (`php artisan test --coverage` needs Xdebug or PCOV on the CI runner; `flutter test --coverage` produces `lcov.info`) and a screenshot of a green pipeline run.
+
+## Evaluation of the Integrated Technology (T5)
+
+The evaluation plan is described in Section 4.6 (integration design, §10). **TODO (M5): run it and fill in Table 6.2.**
+
+*Table 6.2 AI integration evaluation (T5)*
+
+| Measure | Target | Result | Met? |
+|---|---|---|---|
+| Category macro F1 (≥ 60 labeled synthetic anecdotes) | ≥ 0.75 | TODO | |
+| Severity macro F1 | report | TODO | |
+| Flag precision (10 simulated timelines) | ≥ 0.80 | TODO | |
+| Flag recall | ≥ 0.80 | TODO | |
+| Mean / 95th-percentile latency per classification | report | TODO | |
+| Share of calls served by the fallback / failed | report | TODO (from `ai_analyses`) | |
+| Same test set on a small local model | comparison | TODO | |
+
+## User Acceptance Testing
+
+**Participants.** **TODO:** at least five target users (advisers, subject teachers, a guidance counselor, an administrator), identified only as R1, R2, … Each signs the consent form (Appendix E) under RA 10173 [1].
+
+**Procedure.** Each participant receives a demo account with synthetic data and performs the tasks for their role from the User Manual (Appendix A), then answers the SUS questionnaire [5] and the ISO/IEC 25010 questionnaire [7] (3–4 Likert items for each of functional suitability, performance efficiency, usability, reliability and security).
+
+**Interpretation.** SUS scores are computed per respondent (0–100) and averaged; 68 is about average and 80 or more is good [6]. ISO/IEC 25010 item means use the scale 4.20–5.00 Excellent, 3.40–4.19 Very Good, 2.60–3.39 Good, 1.80–2.59 Fair, 1.00–1.79 Poor.
+
+*Table 6.3 SUS and ISO/IEC 25010 results (TODO)*
+
+| Instrument / characteristic | Mean | Interpretation |
+|---|---|---|
+| SUS (0–100) | | |
+| Functional suitability | | |
+| Performance efficiency | | |
+| Usability | | |
+| Reliability | | |
+| Security | | |
+| **ISO/IEC 25010 overall** | | |
+
+# Deployment and Operations
+
+## Infrastructure
+
+The system runs on one machine with Docker Compose (Figure 4.2): PostgreSQL 17 with a named volume, the Laravel API, a queue worker from the same image, the compiled Flutter web build, a Caddy reverse proxy on `HTTP_PORT` (8088 on the demo laptop) and a Cloudflare tunnel container that publishes the site over HTTPS. A school deployment would use the same `compose.yaml` on an Ubuntu server, with a named Cloudflare tunnel on the school's domain and a local open-weight model in place of the free hosted providers.
+
+## CI/CD Pipeline
+
+```mermaid
+flowchart LR
+  PR[Pull request] --> B[backend job<br/>Pint · Larastan · Pest on PostgreSQL]
+  PR --> F[frontend job<br/>flutter analyze · flutter test]
+  B & F --> R{Required checks pass?}
+  R -- no --> X[Merge blocked]
+  R -- yes --> M[Merge to main<br/>by the developer]
+  M --> D[deploy job on self-hosted runner]
+  D --> E[Copy server .env] --> C[docker compose up --build] --> S[Seed demo accounts<br/>idempotent] --> H[Smoke test:<br/>/api/health shows the commit]
+```
+
+*Figure 7.1 CI/CD pipeline*
+
+**TODO:** insert a screenshot of a green pipeline run from the Actions tab.
+
+## Environment Variables
+
+*Table 7.1 Environment variables (names only; values live in the server's `.env`)*
+
+| Group | Variables |
+|---|---|
+| App | `APP_NAME`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_VERSION`, `FRONTEND_URL`, `HTTP_PORT` |
+| Database and queue | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `QUEUE_CONNECTION` |
+| Security | `LOGIN_MAX_ATTEMPTS`, `SANCTUM_TOKEN_EXPIRATION_MINUTES`, `BCRYPT_ROUNDS`, `DEMO_PASSWORD` |
+| Business rules | `ATTENDANCE_EDIT_WINDOW_MINUTES`, `FLAG_MIN_COUNT`, `FLAG_WINDOW_DAYS`, `FLAG_TRGM_THRESHOLD` (reserved) |
+| AI main provider | `AI_ENABLED`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, `AI_TIMEOUT_SECONDS`, `AI_MAX_REQUESTS_PER_MINUTE` |
+| AI fallback | `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_MODEL` (comma-separated list), `AI_FALLBACK_API_KEY`, `AI_FALLBACK_REASONING` |
+| Tunnel | `CLOUDFLARE_TUNNEL_TOKEN` (named tunnel with a fixed domain; optional) |
+
+Laravel's standard mail, cache, session and log variables are also present in `.env.example` with defaults.
+
+## Deploy, Rollback, Backup and Restore
+
+**Deploy** is automatic on merge (Figure 7.1). **Rollback:** revert the faulty pull request on GitHub (or re-run the deploy job of the last good commit); the pipeline redeploys the previous version. If a release included a migration, restore the latest backup (below) or run `php artisan migrate:rollback` in the `api` container before redeploying the older version. The operational procedures, including the backup and restore scripts and the recorded restore test, follow.
+
+<!-- include: ../deployment.md -->
+
+## Monitoring
+
+- `/api/health` reports database status and the deployed commit; the deploy job fails if it does not show the new commit.
+- AI health: the `ai_analyses` table shows each call's provider, outcome and latency; a rise in `fallback_used` or `failed` signals a retired or rate-limited model.
+- Docker restarts crashed containers (`restart: unless-stopped`); `docker compose ps` and `docker logs` give status and logs.
+- The audit log (Admin → Audit log) records every sensitive change.
+
+## Known Issues
+
+1. **Offline-first Android mode not delivered** (issue #11). The Android app needs a connection. Estimated at 3–5 days for the full design, or about 1–1.5 days for a partial version (offline queue for new anecdotes and roll calls, cached class lists, a manual "Sync now"). US-18 depends on it.
+2. **Temporary public URL** (issue #18). The quick-tunnel address changes when the tunnel restarts; a named tunnel needs a domain.
+3. **Similar-wording grouping** (US-14 AC2, `pg_trgm`) not implemented.
+4. **Free AI models** can be retired or rate-limited without notice; the model list is configuration and must be watched.
+5. The demonstration server is a laptop; it must be running, with Docker Desktop and the self-hosted runner started, for the public URL and deployments to work.
+
+# Summary, Conclusions and Recommendations
+
+## Summary
+
+Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, deployed with Docker Compose through a GitHub Actions pipeline. It delivers seventeen of the eighteen user stories: role-based accounts, SF1 import, seat-plan roll call with a 15-minute correction window and clock-skew detection, SF2 export, anecdotes with AI classification and human correction, behavior flags with AI summaries, statistics, account management and an audit log. The offline-first Android mode was deferred.
+
+*Table 8.1 Objectives versus results*
+
+| Specific objective | Result | Status |
+|---|---|---|
+| 1. Enforce three roles on the server | Role and ownership checks on every endpoint, with `403` tests per role | Achieved |
+| 2. SF1 import, SF2 export, roll call in ≤ 5 taps online or offline | SF1 and SF2 done; roll call is one tap to open and one to save when all are present; **online only** | Partly achieved |
+| 3. Classification macro F1 ≥ 0.75 on ≥ 60 anecdotes | TODO (M5 evaluation) | Pending |
+| 4. Flag precision and recall ≥ 0.80 | TODO (M5 evaluation) | Pending |
+| 5. SUS ≥ 68 and ISO/IEC 25010 mean ≥ 3.40 with ≥ 5 users | TODO (UAT) | Pending |
+
+## Conclusions
+
+**TODO (after M5):** state, for each objective, whether the evidence supports it. Draft: the project shows that a small school can centralize attendance and anecdotal records on a free, open-source stack; that a hosted or local language model, wrapped in redaction, logging and fallback, can turn free-text anecdotes into countable categories; and that a simple, explainable flag rule with counselor confirmation keeps AI in an advisory role.
+
+## Recommendations
+
+1. Implement the offline-first Android mode, starting with the partial design (offline capture and manual sync), to meet the classroom connectivity constraint.
+2. For real school use, replace the free hosted AI providers with an open-weight model (for example Qwen2.5 [12]) served on the school's own server, so no learner text leaves the school.
+3. Add similar-wording grouping (`pg_trgm`) to catch repeated incidents the classifier puts in different categories.
+4. Move to a permanent domain and a named Cloudflare tunnel, and to a dedicated server.
+5. Evaluate with real (consented, anonymized) anecdotes under a data-sharing agreement, and periodically re-check classifier accuracy as models change.
+6. Pilot with one grade level for a full grading period and measure time saved on SF2 and the time from first incident to counselor contact.
+
+# References {.unnumbered}
+
+**TODO:** add the related-studies sources from Chapter 2 (at least 8 from the last five years overall) and renumber in order of first citation. All entries below are real, but check access dates and editions before submission.
+
+[1] Republic of the Philippines, *Republic Act No. 10173: Data Privacy Act of 2012*, Aug. 15, 2012.
+
+[2] M. Sokolova and G. Lapalme, "A systematic analysis of performance measures for classification tasks," *Information Processing & Management*, vol. 45, no. 4, pp. 427–437, 2009.
+
+[3] R. T. Fielding, "Architectural styles and the design of network-based software architectures," Ph.D. dissertation, Univ. of California, Irvine, 2000.
+
+[4] OpenAPI Initiative, *OpenAPI Specification v3.1.0*, Feb. 2021. [Online]. Available: https://spec.openapis.org/oas/v3.1.0
+
+[5] J. Brooke, "SUS: A 'quick and dirty' usability scale," in *Usability Evaluation in Industry*, P. W. Jordan *et al.*, Eds. London, U.K.: Taylor & Francis, 1996, pp. 189–194.
+
+[6] A. Bangor, P. Kortum, and J. Miller, "Determining what individual SUS scores mean: Adding an adjective rating scale," *Journal of Usability Studies*, vol. 4, no. 3, pp. 114–123, 2009.
+
+[7] *Systems and Software Engineering — Systems and Software Quality Requirements and Evaluation (SQuaRE) — Product Quality Model*, ISO/IEC 25010:2023, 2023.
+
+[8] T. Brown *et al.*, "Language models are few-shot learners," in *Advances in Neural Information Processing Systems*, vol. 33, 2020, pp. 1877–1901.
+
+[9] Google, "Flutter documentation," 2025. [Online]. Available: https://docs.flutter.dev
+
+[10] Laravel, "Laravel 12.x documentation," 2025. [Online]. Available: https://laravel.com/docs/12.x
+
+[11] The PostgreSQL Global Development Group, "PostgreSQL 17 documentation," 2024. [Online]. Available: https://www.postgresql.org/docs/17/
+
+[12] Qwen Team, "Qwen2.5 technical report," arXiv:2412.15115, 2024.
+
+[13] Cloudflare, "Cloudflare Tunnel," Cloudflare Docs, 2025. [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+
+[14] OWASP Foundation, "OWASP Top 10:2021," 2021. [Online]. Available: https://owasp.org/Top10/
+
+[15] W3C, *Web Content Accessibility Guidelines (WCAG) 2.2*, W3C Recommendation, Oct. 2023.
+
+# Appendices {.unnumbered}
+
+## Appendix A. User Manual (D2) {.unnumbered}
+
+<!-- include: ../02-user-manual/user-manual.md -->
+
+## Appendix B. API Reference Export {.unnumbered}
+
+Bound separately as `docs/03-api/api-reference.pdf` (25 pages), generated from `docs/03-api/openapi.yaml`, which is checked against the code; the live version is served at `/api/docs`.
+
+## Appendix C. Test Cases {.unnumbered}
+
+<!-- generated: test-cases -->
+
+## Appendix D. UAT Instrument and Anonymized Results {.unnumbered}
+
+**TODO (M5):** the SUS questionnaire (10 items) and the ISO/IEC 25010 questionnaire, followed by each respondent's anonymized answers (R1, R2, …) and the score computation.
+
+## Appendix E. Consent Form Template {.unnumbered}
+
+**Informed Consent for Participation in User Acceptance Testing: Anecnotes**
+
+You are invited to try Anecnotes, a student attendance and anecdotal record system developed by Ethan H. Campomanes (BSIT 4Cx) for ITSD 85, and to answer two short questionnaires about it. It takes about 30 minutes.
+
+- You will use a demo account that contains **only made-up (synthetic) student data**. Do not enter real student information.
+- Your answers are recorded under a code (R1, R2, …). Your name is not stored with your answers and will not appear in any report.
+- Participation is voluntary. You may stop at any time without giving a reason.
+- Your answers are used only for this course project and are kept by the developer until the end of the semester, then deleted, in line with the Data Privacy Act of 2012 (RA 10173).
+- Questions: contact the developer at \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_.
+
+I have read the above and agree to take part.
+
+Name: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_ Signature: \_\_\_\_\_\_\_\_\_\_\_\_\_\_ Date: \_\_\_\_\_\_\_\_\_\_\_\_
+
+## Appendix F. Gantt Chart and Work Log {.unnumbered}
+
+```mermaid
+gantt
+  dateFormat YYYY-MM-DD
+  axisFormat %b %d
+  section M1–M2
+  Proposal and approval          :done, 2026-11-10, 7d
+  ERD, wireframes, OpenAPI, CI   :done, 2026-11-17, 4d
+  section M3
+  Auth, roles, anecdote CRUD, AI proof of concept, first deploy :done, 2026-11-21, 5d
+  section M4
+  SF1/SF2, seat plan, roll call, flags, stats, accounts, audit :done, 2026-11-26, 6d
+  section M5
+  Documentation, AI evaluation, UAT :active, 2026-12-02, 7d
+  section Release
+  v1.0 release and defense       :2026-12-09, 4d
+```
+
+**TODO:** correct the dates from the Git history (`git log --reverse --date=short`) and the project board, and attach the work log.
+
+## Appendix G. Repository, Release and Live URL {.unnumbered}
+
+- Repository: https://github.com/Ennius5/itsd85-final-bsit4cx-anecnotes
+- Project board: https://github.com/users/Ennius5/projects/1
+- Release: **TODO** (v1.0 tag and release notes)
+- Live URL: **TODO** (current Cloudflare tunnel address at submission time)
+
+## Appendix H. Team Member's Profile {.unnumbered}
+
+**TODO (author):** photo, name, program and year, role (sole developer: all roles), and a short profile.
