@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/school_repository.dart';
@@ -103,6 +105,13 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
       appBar: AppBar(
         title: Text(detail?.summary.title ?? widget.title),
         actions: [
+          if (detail != null && _canArrange)
+            IconButton(
+              key: const Key('export-sf2'),
+              tooltip: 'Export SF2',
+              icon: const Icon(Icons.download_outlined),
+              onPressed: () => _exportSf2(detail.summary),
+            ),
           if (user.isAdmin && detail != null)
             PopupMenuButton<String>(
               key: const Key('section-menu'),
@@ -237,8 +246,41 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
     );
   }
 
+  /// Asks for a month, then opens the SF2 download in the browser (US-09).
+  Future<void> _exportSf2(SectionSummary s) async {
+    final now = DateTime.now();
+    final months = [for (var i = 0; i < 12; i++) DateTime(now.year, now.month - i)];
+    final month = await showDialog<DateTime>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Export SF2 for which month?'),
+        children: [
+          for (final m in months)
+            SimpleDialogOption(
+              key: Key('sf2-${DateFormat('yyyy-MM').format(m)}'),
+              onPressed: () => Navigator.of(c).pop(m),
+              child: Text(DateFormat('MMMM yyyy').format(m)),
+            ),
+        ],
+      ),
+    );
+    if (month == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final link = await _repo.sf2Link(s.id, DateFormat('yyyy-MM').format(month));
+      if (!await openExternalUrl(link)) {
+        messenger.showSnackBar(const SnackBar(content: Text('Could not open the download.')));
+      }
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   bool get _canArrange {
     final user = AppScope.of(context).auth.user!;
     return user.isAdmin || _detail?.summary.adviserId == user.id;
   }
 }
+
+/// Opens a link in the browser, which downloads the file (web and Android). Tests replace it.
+Future<bool> Function(Uri) openExternalUrl = (url) => launchUrl(url, mode: LaunchMode.externalApplication);

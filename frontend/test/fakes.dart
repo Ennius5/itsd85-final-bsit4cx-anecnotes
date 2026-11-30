@@ -275,6 +275,9 @@ class FakeServer {
       }
       return json({'data': saved}, i >= 0 ? 200 : 201);
     }
+    if (RegExp(r'^/sections/\d+/sf2-link$').hasMatch(path)) {
+      return json({'url': '/api/v1/sf2-download/5?month=${request.url.queryParameters['month']}&signature=abc'});
+    }
     if (RegExp(r'^/sections/\d+/seat-plan$').hasMatch(path)) {
       savedSeatPlans.add(body);
       return http.Response('', 204);
