@@ -47,6 +47,7 @@ class FakeServer {
     enrollment(9, 'Abad', 'Pedro', 'M', status: 'transferred'),
   ];
   final savedStudents = <Map<String, dynamic>>[];
+  final savedUsers = <Map<String, dynamic>>[];
   final savedSections = <Map<String, dynamic>>[];
   final savedSeatPlans = <Map<String, dynamic>>[];
 
@@ -429,6 +430,13 @@ class FakeServer {
       return json({
         'data': {...s, 'enrollments': enrollments},
       });
+    }
+    final userMatch = RegExp(r'^/users(?:/(\d+))?$').firstMatch(path);
+    if (userMatch != null && request.method != 'GET') {
+      savedUsers.add({'id': userMatch.group(1), 'method': request.method, ...body});
+      return json({
+        'data': {'id': 9, 'name': 'X', 'email': 'x@demo.test', 'role': 'teacher', 'is_active': true, ...body},
+      }, request.method == 'POST' ? 201 : 200);
     }
     if (path == '/users') {
       return json({
