@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/school_repository.dart';
 import '../app_scope.dart';
+import '../widgets/seat_plan_view.dart';
 import 'section_form_dialog.dart';
 import 'student_form_screen.dart';
 import 'student_screen.dart';
@@ -22,6 +23,7 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
   SectionDetail? _detail;
   String? _error;
   String _query = '';
+  bool _seatView = false;
 
   SchoolRepository get _repo => SchoolRepository(AppScope.of(context).auth.api);
 
@@ -47,10 +49,15 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
     final navigator = Navigator.of(context);
     switch (action) {
       case 'edit':
-        final saved = await showDialog<SectionSummary>(context: context, builder: (_) => SectionFormDialog(existing: detail.summary));
+        final saved = await showDialog<SectionSummary>(
+          context: context,
+          builder: (_) => SectionFormDialog(existing: detail.summary),
+        );
         if (saved != null) _load();
       case 'add':
-        final added = await navigator.push<bool>(MaterialPageRoute(builder: (_) => StudentFormScreen(section: detail.summary)));
+        final added = await navigator.push<bool>(
+          MaterialPageRoute(builder: (_) => StudentFormScreen(section: detail.summary)),
+        );
         if (added == true) {
           messenger.showSnackBar(const SnackBar(content: Text('Student added.')));
           _load();
@@ -79,9 +86,11 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
   }
 
   Future<void> _openStudent(Enrollment e) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => StudentScreen(learner: e.learner, section: _detail!.summary, enrollmentStatus: e.status),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => StudentScreen(learner: e.learner, section: _detail!.summary, enrollmentStatus: e.status),
+      ),
+    );
     _load();
   }
 
@@ -106,13 +115,18 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
         ],
       ),
       body: _error != null
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(_error!),
-              TextButton(onPressed: _load, child: const Text('Try again')),
-            ]))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  TextButton(onPressed: _load, child: const Text('Try again')),
+                ],
+              ),
+            )
           : detail == null
-              ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(onRefresh: _load, child: _list(detail)),
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(onRefresh: _load, child: _list(detail)),
     );
   }
 
@@ -128,17 +142,23 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
     final s = detail.summary;
 
     Widget header(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(text, style: theme.textTheme.titleSmall),
-        );
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(text, style: theme.textTheme.titleSmall),
+    );
     Widget tile(Enrollment e, int? number) => ListTile(
-          key: Key('student-${e.learner.id}'),
-          leading: number == null ? const Icon(Icons.person_off_outlined) : CircleAvatar(radius: 16, child: Text('$number')),
-          title: Text(e.learner.fullName),
-          subtitle: Text(e.isActive ? 'LRN ${e.learner.lrn}' : '${e.status[0].toUpperCase()}${e.status.substring(1)} · LRN ${e.learner.lrn}'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _openStudent(e),
-        );
+      key: Key('student-${e.learner.id}'),
+      leading: number == null
+          ? const Icon(Icons.person_off_outlined)
+          : CircleAvatar(radius: 16, child: Text('$number')),
+      title: Text(e.learner.fullName),
+      subtitle: Text(
+        e.isActive
+            ? 'LRN ${e.learner.lrn}'
+            : '${e.status[0].toUpperCase()}${e.status.substring(1)} · LRN ${e.learner.lrn}',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _openStudent(e),
+    );
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -153,21 +173,56 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TextField(
-            key: const Key('roster-search'),
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a student by name or LRN', isDense: true),
-            onChanged: (v) => setState(() => _query = v.trim()),
+          child: SegmentedButton<bool>(
+            key: const Key('view-switch'),
+            segments: const [
+              ButtonSegment(value: false, icon: Icon(Icons.list), label: Text('List')),
+              ButtonSegment(value: true, icon: Icon(Icons.grid_view), label: Text('Seat plan')),
+            ],
+            selected: {_seatView},
+            onSelectionChanged: (v) => setState(() => _seatView = v.first),
           ),
         ),
-        if (detail.enrollments.isEmpty)
-          const Padding(padding: EdgeInsets.all(24), child: Text('No students in this section yet.')),
-        if (males.isNotEmpty) header('Male (${males.length})'),
-        for (final (i, e) in males.indexed) tile(e, i + 1),
-        if (females.isNotEmpty) header('Female (${females.length})'),
-        for (final (i, e) in females.indexed) tile(e, i + 1),
-        if (inactive.isNotEmpty) header('No longer in this section (${inactive.length})'),
-        for (final e in inactive) tile(e, null),
+        if (_seatView)
+          SeatPlanView(
+            detail: detail,
+            canArrange: _canArrange,
+            onOpen: _openStudent,
+            onSave: (rows, cols, seats) async {
+              await _repo.saveSeatPlan(s.id, rows: rows, cols: cols, seats: seats);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seat plan saved.')));
+              await _load();
+            },
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: TextField(
+              key: const Key('roster-search'),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Find a student by name or LRN',
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+          ),
+          if (detail.enrollments.isEmpty)
+            const Padding(padding: EdgeInsets.all(24), child: Text('No students in this section yet.')),
+          if (males.isNotEmpty) header('Male (${males.length})'),
+          for (final (i, e) in males.indexed) tile(e, i + 1),
+          if (females.isNotEmpty) header('Female (${females.length})'),
+          for (final (i, e) in females.indexed) tile(e, i + 1),
+          if (inactive.isNotEmpty) header('No longer in this section (${inactive.length})'),
+          for (final e in inactive) tile(e, null),
+        ],
       ],
     );
+  }
+
+  bool get _canArrange {
+    final user = AppScope.of(context).auth.user!;
+    return user.isAdmin || _detail?.summary.adviserId == user.id;
   }
 }

@@ -49,6 +49,7 @@ class FakeServer {
   ];
   final savedStudents = <Map<String, dynamic>>[];
   final savedSections = <Map<String, dynamic>>[];
+  final savedSeatPlans = <Map<String, dynamic>>[];
 
   static Map<String, dynamic> section({int id = 5, String name = 'Rizal', int? adviserId = 1}) => {
         'id': id,
@@ -178,6 +179,10 @@ class FakeServer {
       final s = section(id: 6, name: body['name'] as String, adviserId: body['adviser_id'] as int?);
       sections.add(s);
       return json({'data': s}, 201);
+    }
+    if (RegExp(r'^/sections/\d+/seat-plan$').hasMatch(path)) {
+      savedSeatPlans.add(body);
+      return http.Response('', 204);
     }
     final sectionMatch = RegExp(r'^/sections/(\d+)$').firstMatch(path);
     if (sectionMatch != null) {
