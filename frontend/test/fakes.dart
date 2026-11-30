@@ -193,6 +193,15 @@ class FakeServer {
       });
     }
     if (path == '/auth/logout') return http.Response('', 204);
+    if (path == '/audit-logs') {
+      final action = request.url.queryParameters['action'];
+      final all = [
+        {'id': 2, 'user': {'id': 3, 'name': 'Admin'}, 'action': 'sf2_exported', 'record': 'section 5', 'old_values': null, 'new_values': {'month': '2026-11'}, 'ip_address': '10.0.0.9', 'created_at': '2026-11-30T09:00:00Z'},
+        {'id': 1, 'user': {'id': 1, 'name': 'Maria Santos'}, 'action': 'attendance_edited', 'record': 'attendancesession rc-1', 'old_values': {'statuses': {'107': 'absent'}}, 'new_values': {'statuses': {'107': 'late'}}, 'ip_address': '10.0.0.5', 'created_at': '2026-11-30T07:40:00Z'},
+      ];
+      final list = action == null ? all : all.where((e) => e['action'] == action).toList();
+      return json({'data': list, 'meta': {'current_page': 1, 'last_page': 1, 'total': list.length}, 'actions': ['attendance_edited', 'sf2_exported']});
+    }
     if (path == '/auth/password') {
       if (body['current_password'] != 'right') {
         return json({'message': 'Invalid.', 'errors': {'current_password': ['The password is incorrect.']}}, 422);
