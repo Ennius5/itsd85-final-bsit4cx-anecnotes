@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnecdoteController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\SeatPlanController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\Sf1ImportController;
 use App\Http\Controllers\StudentController;
@@ -25,6 +26,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
 
         Route::apiResource('sections', SectionController::class);
+        Route::put('/sections/{section}/seat-plan', SeatPlanController::class)->name('sections.seat-plan');
         Route::apiResource('students', StudentController::class);
 
         Route::apiResource('anecdotes', AnecdoteController::class);
