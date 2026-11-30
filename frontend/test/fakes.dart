@@ -262,6 +262,28 @@ class FakeServer {
         },
       });
     }
+    if (path == '/stats') {
+      return json({
+        'data': {
+          'attendance': [
+            {
+              'section_id': 5,
+              'section': 'Grade 8 - Rizal',
+              'month': '2026-11',
+              'present': 30,
+              'late': 6,
+              'absent': 4,
+              'excused': 0,
+              'rate': 0.9,
+            },
+          ],
+          'anecdotes': [
+            {'month': '2026-11', 'category': 'attendance_tardiness', 'count': 3},
+          ],
+          'flags': {'pending': 2, 'confirmed': 1, 'dismissed': 1},
+        },
+      });
+    }
     if (path == '/audit-logs') {
       final action = request.url.queryParameters['action'];
       final all = [

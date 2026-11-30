@@ -10,6 +10,7 @@ use App\Http\Controllers\SeatPlanController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\Sf1ImportController;
 use App\Http\Controllers\Sf2ExportController;
+use App\Http\Controllers\StatsController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -31,6 +32,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::get('/stats', StatsController::class)->name('stats');
 
         Route::get('/behavior-flags', [BehaviorFlagController::class, 'index'])->name('flags.index');
         Route::get('/behavior-flags/{flag}', [BehaviorFlagController::class, 'show'])->name('flags.show');
