@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../screens/sf1_import_screen.dart';
+import 'change_password_dialog.dart';
 
 /// The account icon in the app bar: who is signed in, admin tools, sign out.
 class AccountMenu extends StatelessWidget {
@@ -17,16 +18,28 @@ class AccountMenu extends StatelessWidget {
       onSelected: (v) {
         if (v == 'signout') auth.signOut();
         if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
+        if (v == 'password') _changePassword(context);
       },
       itemBuilder: (_) => [
         PopupMenuItem(
           enabled: false,
-          child: Text('${user.name}\n${user.roleLabel}'
-              '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}'),
+          child: Text(
+            '${user.name}\n${user.roleLabel}'
+            '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}',
+          ),
         ),
         if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
+        const PopupMenuItem(value: 'password', child: Text('Change password')),
         const PopupMenuItem(value: 'signout', child: Text('Sign out')),
       ],
     );
+  }
+
+  Future<void> _changePassword(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final changed = await showDialog<bool>(context: context, builder: (_) => const ChangePasswordDialog());
+    if (changed == true) {
+      messenger.showSnackBar(const SnackBar(content: Text('Password changed. Your other devices were signed out.')));
+    }
   }
 }

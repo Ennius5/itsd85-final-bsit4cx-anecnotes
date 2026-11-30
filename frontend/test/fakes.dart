@@ -193,6 +193,12 @@ class FakeServer {
       });
     }
     if (path == '/auth/logout') return http.Response('', 204);
+    if (path == '/auth/password') {
+      if (body['current_password'] != 'right') {
+        return json({'message': 'Invalid.', 'errors': {'current_password': ['The password is incorrect.']}}, 422);
+      }
+      return http.Response('', 204);
+    }
     if (path == '/imports/sf1') {
       final form = request.body;
       if (form.contains('filename="prices.xlsx"')) {
