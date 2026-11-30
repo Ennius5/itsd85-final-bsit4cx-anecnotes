@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:anecnotes/api/anecdote_repository.dart';
 import 'package:anecnotes/api/api_client.dart';
 import 'package:anecnotes/auth/auth_controller.dart';
+import 'package:anecnotes/app_scope.dart';
 import 'package:anecnotes/main.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -32,6 +33,24 @@ class FakeServer {
   final int userId;
   final requests = <http.Request>[];
   final anecdotes = <Map<String, dynamic>>[];
+  final confirmedImports = <String>[];
+
+  static Map<String, dynamic> sf1Preview({String section = 'Sampaguita', String? fileYear = '2026-2027'}) => {
+        'import_id': 'imp-1',
+        'school_year': {'id': 1, 'name': '2026-2027'},
+        'file_school_year': fileYear,
+        'section': {'id': null, 'grade_level': 8, 'name': section, 'exists': false},
+        'to_add': 1,
+        'already_present': 1,
+        'errors': [
+          {'row': 9, 'message': 'LRN must be 12 digits.'},
+        ],
+        'learners': [
+          {'row': 7, 'lrn': '999900001001', 'name': 'Bautista, Kenneth Diaz', 'sex': 'M', 'birthdate': '2012-11-19', 'status': 'new'},
+          {'row': 8, 'lrn': '999900001002', 'name': 'Reyes, Maria Cruz', 'sex': 'F', 'birthdate': '2012-06-16', 'status': 'already_present'},
+        ],
+        'expires_at': '2026-11-30T10:00:00+00:00',
+      };
 
   static Map<String, dynamic> anecdote({
     String id = 'a1',
@@ -63,7 +82,8 @@ class FakeServer {
   late final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path.replaceFirst('/api/v1', '');
-    final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Map<String, dynamic>;
+    final isJson = request.headers['content-type']?.startsWith('application/json') ?? false;
+    final body = request.body.isEmpty || !isJson ? <String, dynamic>{} : jsonDecode(request.body) as Map<String, dynamic>;
 
     http.Response json(Object data, [int status = 200]) =>
         http.Response(jsonEncode(data), status, headers: {'content-type': 'application/json'});
@@ -75,6 +95,28 @@ class FakeServer {
     if (request.headers['Authorization'] != 'Bearer tok') return json({'message': 'Unauthenticated.'}, 401);
     if (path == '/auth/me') return json({..._user(), 'advised_sections': []});
     if (path == '/auth/logout') return http.Response('', 204);
+    if (path == '/imports/sf1') {
+      final form = request.body;
+      if (form.contains('filename="prices.xlsx"')) {
+        return json({'message': 'Not an SF1.', 'errors': {'file': ['This does not look like an SF1: no "LRN" column header was found.']}}, 422);
+      }
+      if (form.contains('filename="nosection.xlsx"') && !form.contains('name="section_name"')) {
+        return json({
+          'message': 'The grade level was not found in the file; enter it.',
+          'errors': {
+            'grade_level': ['The grade level was not found in the file; enter it.'],
+            'section_name': ['The section was not found in the file; enter it.'],
+          },
+        }, 422);
+      }
+      final section = RegExp(r'name="section_name"\r\n\r\n([^\r]*)').firstMatch(form)?.group(1);
+      return json(sf1Preview(section: section ?? 'Sampaguita'));
+    }
+    final confirm = RegExp(r'^/imports/sf1/([^/]+)/confirm$').firstMatch(path);
+    if (confirm != null) {
+      confirmedImports.add(confirm.group(1)!);
+      return json({'section_id': 5, 'section_created': true, 'students_created': 1, 'enrollments_created': 2, 'transferred': 0});
+    }
     if (path == '/students') {
       return json({
         'data': [
@@ -109,6 +151,13 @@ class FakeServer {
   });
 
   Map<String, dynamic> _user() => {'id': userId, 'name': 'Maria Santos', 'email': 'adviser@demo.test', 'role': role, 'is_active': true};
+
+  /// One screen, signed in, wired to this fake server.
+  Widget screen(Widget child) {
+    final api = ApiClient(httpClient: client, baseUri: Uri.parse('http://test/api/v1'))..token = 'tok';
+    final auth = AuthController(api, MemoryTokenStore());
+    return AppScope(auth: auth, anecdotes: AnecdoteRepository(api), child: MaterialApp(home: child));
+  }
 
   /// Builds the app wired to this fake server.
   Widget app({TokenStore? store, bool signedIn = false}) {
