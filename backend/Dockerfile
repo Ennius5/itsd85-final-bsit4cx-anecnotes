@@ -1,7 +1,7 @@
 # Laravel API served by FrankenPHP (Caddy + PHP in one process) on port 80.
 FROM dunglas/frankenphp:1-php8.3-alpine
 
-RUN install-php-extensions pdo_pgsql pgsql intl zip opcache pcntl
+RUN install-php-extensions pdo_pgsql pgsql intl zip gd opcache pcntl
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

@@ -428,11 +428,13 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [file, school_year_id]
+              required: [file]
               properties:
                 file: { type: string, format: binary, description: "SF1 .xlsx, max 10 MB" }
-                school_year_id: { type: integer }
+                school_year_id: { type: integer, description: Defaults to the current school year }
                 adviser_id: { type: integer }
+                grade_level: { type: integer, description: Overrides the grade level read from the file }
+                section_name: { type: string, description: Overrides the section read from the file }
       responses:
         "200":
           description: Preview of the rows.
@@ -441,10 +443,14 @@ paths:
               schema: { $ref: "#/components/schemas/Sf1Preview" }
               example:
                 import_id: 7f6c1a8e-2b1d-4c55-9a0e-1f2d3c4b5a69
-                section: { grade_level: 8, name: Rizal }
+                school_year: { id: 1, name: 2026-2027 }
+                file_school_year: 2026-2027
+                section: { id: null, grade_level: 8, name: Rizal, exists: false }
                 to_add: 38
                 already_present: 2
                 errors: [{ row: 17, message: "LRN must be 12 digits." }]
+                learners: [{ row: 7, lrn: "999900001001", name: "Dela Cruz, Juan Santos", sex: M, birthdate: 2012-11-19, status: new }]
+                expires_at: 2026-11-30T10:00:00+00:00
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -454,7 +460,7 @@ paths:
       tags: [School setup]
       operationId: confirmSf1Import
       summary: Confirm a previewed SF1 import
-      description: "Roles: admin. Runs in one transaction; re-running is safe (matched by LRN)."
+      description: "Roles: admin (the uploader). Runs in one transaction; re-running is safe (matched by LRN). 404 when the preview expired (after 60 minutes)."
       x-roles: [admin]
       parameters:
         - { name: import, in: path, required: true, schema: { type: string, format: uuid } }
@@ -467,9 +473,11 @@ paths:
                 type: object
                 properties:
                   section_id: { type: integer }
+                  section_created: { type: boolean }
                   students_created: { type: integer }
                   enrollments_created: { type: integer }
-              example: { section_id: 5, students_created: 38, enrollments_created: 40 }
+                  transferred: { type: integer, description: Active enrollments in other sections of the same year marked transferred }
+              example: { section_id: 5, section_created: true, students_created: 38, enrollments_created: 40, transferred: 0 }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1250,12 +1258,32 @@ components:
       type: object
       properties:
         import_id: { type: string, format: uuid }
-        section: { type: object, properties: { grade_level: { type: integer }, name: { type: string } } }
+        school_year: { type: object, properties: { id: { type: integer }, name: { type: string } } }
+        file_school_year: { type: [string, "null"], description: The school year printed on the file }
+        section:
+          type: object
+          properties:
+            id: { type: [integer, "null"] }
+            grade_level: { type: integer }
+            name: { type: string }
+            exists: { type: boolean }
         to_add: { type: integer }
         already_present: { type: integer }
         errors:
           type: array
           items: { type: object, properties: { row: { type: integer }, message: { type: string } } }
+        learners:
+          type: array
+          items:
+            type: object
+            properties:
+              row: { type: integer }
+              lrn: { type: string }
+              name: { type: string }
+              sex: { type: string, enum: [M, F] }
+              birthdate: { type: string, format: date }
+              status: { type: string, enum: [new, already_present] }
+        expires_at: { type: string, format: date-time, description: Confirm before this time }
 
     AttendanceStatus: { type: string, enum: [present, absent, late, excused] }
     AttendanceRecordInput:

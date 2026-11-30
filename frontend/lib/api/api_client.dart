@@ -78,11 +78,32 @@ class ApiClient {
         if (token != null) 'Authorization': 'Bearer $token',
       });
     if (body != null) request.body = jsonEncode(body);
+    return _dispatch(request);
+  }
 
+  /// Sends a multipart form with one file, e.g. an SF1 workbook.
+  Future<Map<String, dynamic>> upload(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    Map<String, String> fields = const {},
+  }) {
+    final request = http.MultipartRequest('POST', _uri(path, null))
+      ..headers.addAll({
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      })
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename));
+    return _dispatch(request, timeout: const Duration(seconds: 60));
+  }
+
+  Future<Map<String, dynamic>> _dispatch(http.BaseRequest request, {Duration timeout = const Duration(seconds: 20)}) async {
     final http.Response response;
     try {
       response = await http.Response.fromStream(
-        await _http.send(request).timeout(const Duration(seconds: 20)),
+        await _http.send(request).timeout(timeout),
       );
     } catch (_) {
       throw ApiException(0, 'Cannot reach the server. Check your connection and try again.');

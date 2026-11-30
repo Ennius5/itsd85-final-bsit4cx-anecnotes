@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../widgets/analysis_card.dart';
 import 'anecdote_detail_screen.dart';
 import 'anecdote_form_screen.dart';
+import 'sf1_import_screen.dart';
 
 /// Home: the anecdotes this user may see, newest first (US-10, US-12).
 class AnecdoteListScreen extends StatefulWidget {
@@ -104,6 +105,7 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
             icon: const Icon(Icons.account_circle),
             onSelected: (v) {
               if (v == 'signout') auth.signOut();
+              if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
             },
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -111,6 +113,7 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
                 child: Text('${user.name}\n${user.roleLabel}'
                     '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}'),
               ),
+              if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
               const PopupMenuItem(value: 'signout', child: Text('Sign out')),
             ],
           ),
