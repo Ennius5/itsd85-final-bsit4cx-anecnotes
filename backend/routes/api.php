@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AnecdoteController;
+use App\Http\Controllers\AttendanceSessionController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\SeatPlanController;
@@ -27,6 +28,9 @@ Route::prefix('v1')->group(function () {
 
         Route::apiResource('sections', SectionController::class);
         Route::put('/sections/{section}/seat-plan', SeatPlanController::class)->name('sections.seat-plan');
+
+        Route::get('/attendance-sessions', [AttendanceSessionController::class, 'index'])->name('attendance.index');
+        Route::post('/attendance-sessions', [AttendanceSessionController::class, 'store'])->name('attendance.store');
         Route::apiResource('students', StudentController::class);
 
         Route::apiResource('anecdotes', AnecdoteController::class);
