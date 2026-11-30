@@ -33,6 +33,7 @@ class AiClient
                     ->acceptJson()
                     ->timeout((int) config('ai.timeout'))
                     ->post(rtrim((string) $p['base_url'], '/').'/chat/completions', [
+                        ...($p['extra'] ?? []),
                         'model' => $p['model'],
                         'messages' => $messages,
                         'temperature' => 0,
@@ -55,7 +56,10 @@ class AiClient
                     throw new \RuntimeException('reply failed validation: '.$error);
                 }
 
-                return new AiResult($p['name'], $p['model'], $data, $this->stripContent($raw), $latency, $i + 1, $i > 0);
+                // With model routing, the reply names the model that actually answered.
+                $model = mb_substr((string) (data_get($raw, 'model') ?: $p['model']), 0, 100);
+
+                return new AiResult($p['name'], $model, $data, $this->stripContent($raw), $latency, $i + 1, $i > 0);
             } catch (ConnectionException $e) {
                 $failures[] = $this->failure($p, 'timeout or connection error', $started);
             } catch (Throwable $e) {
