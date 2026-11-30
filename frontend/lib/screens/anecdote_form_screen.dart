@@ -9,9 +9,12 @@ import 'student_picker.dart';
 /// Wireframe 04 · Write or edit an anecdote (US-10, US-11).
 /// Pops with the saved [Anecdote].
 class AnecdoteFormScreen extends StatefulWidget {
-  const AnecdoteFormScreen({super.key, this.existing});
+  const AnecdoteFormScreen({super.key, this.existing, this.student});
 
   final Anecdote? existing;
+
+  /// Pre-selects the student (opened from a student's page).
+  final Student? student;
 
   @override
   State<AnecdoteFormScreen> createState() => _AnecdoteFormScreenState();
@@ -24,7 +27,7 @@ class _AnecdoteFormScreenState extends State<AnecdoteFormScreen> {
   late final _description = TextEditingController(text: widget.existing?.description);
   late final _action = TextEditingController(text: widget.existing?.actionTaken);
   late final _location = TextEditingController(text: widget.existing?.location);
-  Student? _student;
+  late Student? _student = widget.student;
   late DateTime _occurredAt = widget.existing?.occurredAt ?? DateTime.now();
   bool _busy = false;
   bool _missingStudent = false;
