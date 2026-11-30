@@ -28,8 +28,11 @@ All three speak the **OpenAI-compatible** Chat Completions API, so one client cl
 ```
 AI_BASE_URL, AI_MODEL, AI_API_KEY                         # main
 AI_FALLBACK_BASE_URL, AI_FALLBACK_MODEL, AI_FALLBACK_API_KEY  # backup
+AI_FALLBACK_REASONING                                     # backup: false turns reasoning off
 AI_TIMEOUT_SECONDS, AI_ENABLED
 ```
+
+`AI_FALLBACK_MODEL` can list several free models, comma-separated. OpenRouter tries them in order, so one rate-limited free model does not fail the call, and the log records the model that answered. Reasoning is turned off for the backup because reasoning models otherwise spend the whole reply budget thinking and return no answer.
 
 Keys live only in the server's `.env`. The Flutter clients never call a provider; they call the Anecnotes API.
 
@@ -145,7 +148,7 @@ At most one `pending` flag per student and category; later matching anecdotes at
 
 | Situation | Behavior | User sees |
 |---|---|---|
-| Main provider timeout (> `AI_TIMEOUT_SECONDS`), 429 or 5xx | Retry once on the backup provider | Nothing (analysis appears later) |
+| Main provider timeout (> `AI_TIMEOUT_SECONDS`), 429 or 5xx | Retry once on the backup provider, which itself tries its listed models in order | Nothing (analysis appears later) |
 | Response is not valid JSON or fails the schema | Retry on the backup provider | Nothing |
 | Both providers fail | Job retries with backoff (5 tries over about 2 hours), then marks `failed` | "AI analysis unavailable. The record is saved; analysis will retry." |
 | Daily quota exhausted | Jobs wait until the next day (rate-limited queue) | "Analysis pending" |

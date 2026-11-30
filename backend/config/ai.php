@@ -4,6 +4,10 @@
 // Chat Completions API, so switching from Groq to a local llama.cpp/Ollama server
 // is a configuration change, not a code change. Keys stay in the server's .env.
 
+// AI_FALLBACK_MODEL may list several models, comma-separated. OpenRouter then tries
+// them in order (its "models" routing), so one busy free model does not fail the call.
+$fallbackModels = array_values(array_filter(array_map('trim', explode(',', (string) env('AI_FALLBACK_MODEL', '')))));
+
 return [
     'enabled' => (bool) env('AI_ENABLED', true),
 
@@ -20,8 +24,14 @@ return [
         [
             'name' => env('AI_FALLBACK_PROVIDER_NAME', 'openrouter'),
             'base_url' => env('AI_FALLBACK_BASE_URL'),
-            'model' => env('AI_FALLBACK_MODEL'),
+            'model' => $fallbackModels[0] ?? null,
             'api_key' => env('AI_FALLBACK_API_KEY'),
+            // Extra request fields. Reasoning models otherwise spend the whole token
+            // budget thinking and return no answer.
+            'extra' => array_filter([
+                'models' => count($fallbackModels) > 1 ? $fallbackModels : null,
+                'reasoning' => env('AI_FALLBACK_REASONING', true) ? null : ['enabled' => false],
+            ]),
         ],
     ], fn (array $p) => ! empty($p['base_url']) && ! empty($p['model']))),
 
