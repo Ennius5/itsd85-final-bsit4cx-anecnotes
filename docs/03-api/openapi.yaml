@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Anecnotes API
-  version: 0.1.0-draft
+  version: 1.0.0
   summary: Attendance and anecdotal records with AI-assisted repeated-behavior detection.
   description: |
-    **Draft for M2 (design).** From M3 onward the live document at `/api/docs` is generated
-    from the code by Scramble, and this file is re-exported from it.
+    **Reference for v1.0 (M5).** The live, code-generated document is served at `/api/docs` (Scramble);
+    this hand-maintained file adds examples and is checked against it by `docs/03-api/build_reference.py`.
 
     **Authentication:** Sanctum bearer tokens. Get one from `POST /api/v1/auth/login` and send
     `Authorization: Bearer <token>`. Every endpoint except `/api/health` and `/auth/login` requires it.
@@ -37,7 +37,6 @@ tags:
   - name: Anecdotes
   - name: Behavior flags
   - name: Statistics
-  - name: Sync
   - name: Audit
 
 paths:
@@ -141,7 +140,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
 
   /api/v1/auth/password:
-    put:
+    post:
       tags: [Auth]
       operationId: changePassword
       summary: Change my password
@@ -415,6 +414,43 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/v1/sections/{section}/sf2-link:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Attendance]
+      operationId: sf2Link
+      summary: Get a short-lived SF2 download link
+      description: "Roles: admin or the section's adviser. For browsers, which cannot attach a bearer token to a plain download: returns a relative signed URL to `/sf2-download/{section}`, valid for 5 minutes."
+      x-roles: [admin, teacher]
+      parameters:
+        - { name: month, in: query, required: true, schema: { type: string }, example: "2026-11" }
+      responses:
+        "200":
+          description: Signed link.
+          content:
+            application/json:
+              example: { url: "/api/v1/sf2-download/5?month=2026-11&user=2&expires=1764488100&signature=…", expires_at: "2026-11-30T08:35:00+08:00" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/sf2-download/{section}:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Attendance]
+      operationId: sf2SignedDownload
+      summary: Download SF2 through a signed link
+      description: "No bearer token: the URL signature from `sf2-link` authorizes the request, and the signer's role is checked again. An expired or altered link returns `403`."
+      security: []
+      responses:
+        "200":
+          description: SF2 workbook.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/v1/imports/sf1:
     post:
@@ -931,100 +967,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
-  # ---------------------------------------------------------------- Statistics
-  /api/v1/statistics:
-    get:
-      tags: [Statistics]
-      operationId: statistics
-      summary: Attendance and anecdote statistics
-      description: "Roles: admin and guidance (all sections); teachers (sections they advise)."
-      x-roles: [admin, teacher, guidance]
-      parameters:
-        - { name: from, in: query, schema: { type: string, format: date } }
-        - { name: to, in: query, schema: { type: string, format: date } }
-        - { name: section_id, in: query, schema: { type: integer } }
-      responses:
-        "200":
-          description: Aggregates.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Statistics" }
-              example:
-                attendance_rate: [{ section_id: 5, month: "2026-11", rate: 0.94 }]
-                anecdotes_by_category: [{ category: aggression_bullying, month: "2026-11", count: 7 }]
-                flags: { pending: 2, confirmed: 5, dismissed: 1 }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  # ---------------------------------------------------------------- Sync
-  /api/v1/sync/changes:
-    get:
-      tags: [Sync]
-      operationId: pullChanges
-      summary: Pull changes since the last sync
-      description: |
-        Roles: teacher (only their sections and own anecdotes), guidance, admin.
-        Returns records changed after `since` plus a new cursor. Small pages keep mobile data low.
-      x-roles: [admin, teacher, guidance]
-      parameters:
-        - { name: since, in: query, schema: { type: string }, description: "Cursor from the previous pull; omit for a first sync." }
-        - { name: limit, in: query, schema: { type: integer, default: 200, maximum: 500 } }
-      responses:
-        "200":
-          description: Changes.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SyncPull" }
-              example:
-                cursor: "2026-11-23T10:20:00.123456Z"
-                has_more: false
-                sections: []
-                enrollments: []
-                students: []
-                anecdotes: [{ id: 9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b, student_id: 101, author_id: 2, occurred_at: "2026-11-23T10:15:00+08:00", description: "Pushed a classmate during recess and called him names.", status: open, analysis: { status: done, category: aggression_bullying, severity: medium, confidence: 0.82, label: AI suggestion } }]
-                attendance_sessions: []
-                deleted: [{ type: anecdote, id: 1c2b3a49-5e6f-4a7b-8c9d-0e1f2a3b4c5d }]
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-    post:
-      tags: [Sync]
-      operationId: pushChanges
-      summary: Push queued offline changes
-      description: |
-        Roles: teacher, guidance, admin. Each item is applied on its own; one rejected item
-        does not block the rest. Items are idempotent on their `id`.
-      x-roles: [admin, teacher, guidance]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SyncPush" }
-            example:
-              device_time: "2026-11-23T15:02:11+08:00"
-              anecdotes: [{ id: 9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b, student_id: 101, occurred_at: "2026-11-23T10:15:00+08:00", description: "Pushed a classmate during recess and called him names.", device_time: "2026-11-23T10:17:42+08:00" }]
-              attendance_sessions: []
-      responses:
-        "200":
-          description: Per-item results.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SyncResult" }
-              example:
-                results:
-                  - { type: anecdote, id: 9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b, status: created }
-                  - { type: attendance_session, id: 0b8e7c56-1f0a-4b7e-a3b9-2c1d0e9f8a77, status: rejected, message: "The 15-minute correction window has closed." }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "413":
-          description: Batch too large (more than 500 items).
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
-              example: { message: "Send at most 500 items per request." }
-        "422": { $ref: "#/components/responses/ValidationError" }
-
   # ---------------------------------------------------------------- Audit
   /api/v1/stats:
     get:
-      tags: [Stats]
+      tags: [Statistics]
       operationId: getStats
       summary: Statistics dashboard (US-16)
       description: "Roles: admin and guidance see all sections; anyone else only the sections they advise (empty if none). Attendance rate counts present and late as attended. Anecdote category is the human override, else the latest AI category, else `unclassified`."
@@ -1066,38 +1012,6 @@ paths:
               example:
                 data: [{ id: 901, user_id: 3, action: flag_reviewed, auditable_type: behavior_flag, auditable_id: "12", old_values: { status: pending }, new_values: { status: confirmed }, ip_address: 172.18.0.1, created_at: "2026-11-25T08:30:00+08:00" }]
                 meta: { current_page: 1, per_page: 20, total: 1, last_page: 1 }
-        "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
-  /api/v1/ai/usage:
-    get:
-      tags: [Audit]
-      operationId: aiUsage
-      summary: AI usage, failures and latency per day
-      description: "Roles: admin."
-      x-roles: [admin]
-      parameters:
-        - { name: from, in: query, schema: { type: string, format: date } }
-        - { name: to, in: query, schema: { type: string, format: date } }
-      responses:
-        "200":
-          description: Daily totals.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  days:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        date: { type: string, format: date }
-                        calls: { type: integer }
-                        fallback_used: { type: integer }
-                        failed: { type: integer }
-                        mean_latency_ms: { type: integer }
-              example: { days: [{ date: "2026-11-23", calls: 42, fallback_used: 1, failed: 0, mean_latency_ms: 710 }] }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
