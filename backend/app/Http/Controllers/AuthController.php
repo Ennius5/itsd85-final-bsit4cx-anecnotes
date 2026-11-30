@@ -70,6 +70,28 @@ class AuthController extends Controller
      *
      * Roles: any signed-in user.
      */
+    /**
+     * Change my password.
+     *
+     * Roles: all. The new password has at least 10 characters and differs from the current one. Every other
+     * session (other phones and browsers) is signed out; this one stays signed in.
+     */
+    public function changePassword(Request $request): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $data = $request->validate([
+            'current_password' => ['required', 'string', 'current_password:sanctum'],
+            'password' => ['required', 'string', 'min:10', 'max:255', 'confirmed', 'different:current_password'],
+        ]);
+
+        $user->update(['password' => $data['password']]);
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+        AuditLog::record('password_changed', $user);
+
+        return response()->noContent();
+    }
+
     public function logout(Request $request): Response
     {
         /** @var User $user */

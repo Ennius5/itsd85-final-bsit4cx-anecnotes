@@ -22,6 +22,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, 'throttle:api'])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::post('/auth/password', [AuthController::class, 'changePassword'])->name('auth.password');
 
         Route::post('/imports/sf1', [Sf1ImportController::class, 'preview'])->name('imports.sf1.preview');
         Route::post('/imports/sf1/{import}/confirm', [Sf1ImportController::class, 'confirm'])->whereUuid('import')->name('imports.sf1.confirm');
