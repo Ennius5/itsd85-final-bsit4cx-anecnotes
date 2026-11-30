@@ -54,6 +54,24 @@ class FakeServer {
   final rollCalls = <Map<String, dynamic>>[];
   final attendancePosts = <Map<String, dynamic>>[];
 
+  /// Behavior flags; PATCH bodies are recorded in [flagReviews].
+  final flags = <Map<String, dynamic>>[
+    {
+      'id': 12,
+      'student': {'id': 7, 'last_name': 'Dela Cruz', 'first_name': 'Juan', 'section': '8-Rizal'},
+      'category': 'attendance_tardiness',
+      'trigger': 'count_rule',
+      'anecdote_count': 3,
+      'window_start': '2026-11-20',
+      'window_end': '2026-11-27',
+      'status': 'pending',
+      'review_note': null,
+      'reviewed_at': null,
+      'created_at': '2026-11-27T08:00:00Z',
+    },
+  ];
+  final flagReviews = <Map<String, dynamic>>[];
+
   static Map<String, dynamic> rollCall({
     String id = 'rc-1',
     String period = 'whole_day',
@@ -193,18 +211,100 @@ class FakeServer {
       });
     }
     if (path == '/auth/logout') return http.Response('', 204);
+    if (path == '/behavior-flags') {
+      final status = request.url.queryParameters['status'];
+      final list = flags.where((f) => status == null || f['status'] == status).toList();
+      return json({
+        'data': list,
+        'meta': {'current_page': 1, 'last_page': 1, 'total': list.length},
+      });
+    }
+    final flagMatch = RegExp(r'^/behavior-flags/(\d+)$').firstMatch(path);
+    if (flagMatch != null) {
+      final f = flags.firstWhere((x) => '${x['id']}' == flagMatch.group(1));
+      if (request.method == 'PATCH') {
+        flagReviews.add(body);
+        f['status'] = body['status'];
+        f['review_note'] = body['review_note'];
+      }
+      return json({
+        'data': {
+          ...f,
+          'reviewed_by': f['status'] == 'pending' ? null : {'id': userId, 'name': 'Guidance Counselor'},
+          'anecdotes': [
+            {
+              'id': 'a1',
+              'occurred_at': '2026-11-20T07:50:00Z',
+              'location': 'Gate',
+              'description': 'Arrived at 7:52 AM.',
+              'author': 'Maria Santos',
+            },
+            {
+              'id': 'a2',
+              'occurred_at': '2026-11-25T07:55:00Z',
+              'location': 'Classroom',
+              'description': 'Late to first period.',
+              'author': 'Maria Santos',
+            },
+          ],
+          'summary': {
+            'label': 'AI-generated, verify against the records',
+            'provider': 'groq',
+            'model': 'qwen/qwen3.8-27b',
+            'outcome': 'ok',
+            'sentences': [
+              {
+                'text': 'Juan arrived late twice in one week.',
+                'sources': [1, 2],
+              },
+            ],
+          },
+        },
+      });
+    }
     if (path == '/audit-logs') {
       final action = request.url.queryParameters['action'];
       final all = [
-        {'id': 2, 'user': {'id': 3, 'name': 'Admin'}, 'action': 'sf2_exported', 'record': 'section 5', 'old_values': null, 'new_values': {'month': '2026-11'}, 'ip_address': '10.0.0.9', 'created_at': '2026-11-30T09:00:00Z'},
-        {'id': 1, 'user': {'id': 1, 'name': 'Maria Santos'}, 'action': 'attendance_edited', 'record': 'attendancesession rc-1', 'old_values': {'statuses': {'107': 'absent'}}, 'new_values': {'statuses': {'107': 'late'}}, 'ip_address': '10.0.0.5', 'created_at': '2026-11-30T07:40:00Z'},
+        {
+          'id': 2,
+          'user': {'id': 3, 'name': 'Admin'},
+          'action': 'sf2_exported',
+          'record': 'section 5',
+          'old_values': null,
+          'new_values': {'month': '2026-11'},
+          'ip_address': '10.0.0.9',
+          'created_at': '2026-11-30T09:00:00Z',
+        },
+        {
+          'id': 1,
+          'user': {'id': 1, 'name': 'Maria Santos'},
+          'action': 'attendance_edited',
+          'record': 'attendancesession rc-1',
+          'old_values': {
+            'statuses': {'107': 'absent'},
+          },
+          'new_values': {
+            'statuses': {'107': 'late'},
+          },
+          'ip_address': '10.0.0.5',
+          'created_at': '2026-11-30T07:40:00Z',
+        },
       ];
       final list = action == null ? all : all.where((e) => e['action'] == action).toList();
-      return json({'data': list, 'meta': {'current_page': 1, 'last_page': 1, 'total': list.length}, 'actions': ['attendance_edited', 'sf2_exported']});
+      return json({
+        'data': list,
+        'meta': {'current_page': 1, 'last_page': 1, 'total': list.length},
+        'actions': ['attendance_edited', 'sf2_exported'],
+      });
     }
     if (path == '/auth/password') {
       if (body['current_password'] != 'right') {
-        return json({'message': 'Invalid.', 'errors': {'current_password': ['The password is incorrect.']}}, 422);
+        return json({
+          'message': 'Invalid.',
+          'errors': {
+            'current_password': ['The password is incorrect.'],
+          },
+        }, 422);
       }
       return http.Response('', 204);
     }

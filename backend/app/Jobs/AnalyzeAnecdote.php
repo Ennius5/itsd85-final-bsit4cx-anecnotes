@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\Anecdote;
 use App\Services\Ai\AiUnavailableException;
 use App\Services\Ai\AnecdoteClassifier;
+use App\Services\Flags\FlagDetector;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\RateLimited;
@@ -53,6 +54,7 @@ class AnalyzeAnecdote implements ShouldQueue
             $analysis = $classifier->classify($anecdote, $this->requestedBy);
             // Log IDs and outcomes only, never anecdote text.
             Log::info('ai.classified', ['anecdote' => $anecdote->id, 'analysis' => $analysis->id, 'outcome' => $analysis->outcome]);
+            app(FlagDetector::class)->check($anecdote->student_id); // US-14: repeated or high-severity behavior
         } catch (AiUnavailableException $e) {
             Log::warning('ai.unavailable', ['anecdote' => $anecdote->id, 'attempt' => $this->attempts()]);
             if ($this->attempts() < $this->tries) {
