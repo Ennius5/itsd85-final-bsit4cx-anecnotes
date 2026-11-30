@@ -31,6 +31,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/imports/sf1/{import}/confirm', [Sf1ImportController::class, 'confirm'])->whereUuid('import')->name('imports.sf1.confirm');
 
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
+        Route::patch('/users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         Route::get('/stats', StatsController::class)->name('stats');
 

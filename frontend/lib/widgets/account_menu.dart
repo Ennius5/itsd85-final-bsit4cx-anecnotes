@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import '../screens/accounts_screen.dart';
 import '../screens/audit_log_screen.dart';
 import '../screens/sf1_import_screen.dart';
 import '../screens/stats_screen.dart';
@@ -22,6 +23,7 @@ class AccountMenu extends StatelessWidget {
         if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
         if (v == 'password') _changePassword(context);
         if (v == 'audit') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuditLogScreen()));
+        if (v == 'accounts') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountsScreen()));
         if (v == 'stats') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StatsScreen()));
       },
       itemBuilder: (_) => [
@@ -33,6 +35,7 @@ class AccountMenu extends StatelessWidget {
           ),
         ),
         if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
+        if (user.isAdmin) const PopupMenuItem(value: 'accounts', child: Text('Manage accounts')),
         if (user.isAdmin) const PopupMenuItem(value: 'audit', child: Text('Audit log')),
         if (user.isAdmin || user.isGuidance || user.advisedSections.isNotEmpty)
           const PopupMenuItem(value: 'stats', child: Text('Statistics')),

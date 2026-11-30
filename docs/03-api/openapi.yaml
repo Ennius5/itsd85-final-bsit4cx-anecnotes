@@ -217,8 +217,8 @@ paths:
     patch:
       tags: [Users]
       operationId: updateUser
-      summary: Update, lock or deactivate an account
-      description: "Roles: admin. Locking or deactivating revokes the user's tokens. Audit-logged."
+      summary: Update, lock, deactivate or reset the password of an account
+      description: "Roles: admin. Locking (`locked_until` in the future), deactivating or resetting the password revokes the user's tokens at once. An admin cannot lock, deactivate or change the role of their own account (`422`). Audit-logged as `user_updated` (old and new values) and `user_password_reset` (no values)."
       x-roles: [admin]
       requestBody:
         required: true
@@ -231,6 +231,7 @@ paths:
                 role: { $ref: "#/components/schemas/Role" }
                 is_active: { type: boolean }
                 locked_until: { type: [string, "null"], format: date-time }
+                password: { type: string, minLength: 10, description: "New temporary password (reset)." }
             example: { is_active: false }
       responses:
         "200":
