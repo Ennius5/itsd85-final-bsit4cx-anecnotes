@@ -13,6 +13,7 @@ use App\Models\Anecdote;
 use App\Models\AuditLog;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Flags\FlagDetector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -147,6 +148,9 @@ class AnecdoteController extends Controller
 
         if ($anecdote->wasChanged('description')) {
             AnalyzeAnecdote::dispatch($anecdote->id, $request->user()?->id)->afterCommit();
+        }
+        if ($anecdote->wasChanged(['category_override', 'severity_override'])) {
+            app(FlagDetector::class)->check($anecdote->student_id);
         }
 
         return new AnecdoteResource($anecdote->load(self::WITH));

@@ -4,6 +4,7 @@ use App\Http\Controllers\AnecdoteController;
 use App\Http\Controllers\AttendanceSessionController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BehaviorFlagController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\SeatPlanController;
 use App\Http\Controllers\SectionController;
@@ -30,6 +31,10 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+
+        Route::get('/behavior-flags', [BehaviorFlagController::class, 'index'])->name('flags.index');
+        Route::get('/behavior-flags/{flag}', [BehaviorFlagController::class, 'show'])->name('flags.show');
+        Route::patch('/behavior-flags/{flag}', [BehaviorFlagController::class, 'update'])->name('flags.update');
 
         Route::apiResource('sections', SectionController::class);
         Route::put('/sections/{section}/seat-plan', SeatPlanController::class)->name('sections.seat-plan');

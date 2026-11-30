@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Anecdote;
+use App\Services\Flags\FlagDetector;
 use App\Services\Sf1\Sf1SampleWriter;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -15,3 +17,11 @@ Artisan::command('sf1:sample {path : Where to write the .xlsx} {--grade=8} {--se
     );
     $this->info('Wrote a synthetic SF1 to '.$this->argument('path'));
 })->purpose('Write a synthetic SF1 class list (fake learners) for testing the import');
+
+Artisan::command('flags:scan', function (FlagDetector $detector) {
+    $n = 0;
+    Anecdote::query()->distinct()->pluck('student_id')->each(function (int $id) use ($detector, &$n) {
+        $n += count($detector->check($id));
+    });
+    $this->info("{$n} flag(s) raised or updated.");
+})->purpose('Check every student for repeated or high-severity behavior (US-14); safe to rerun');
