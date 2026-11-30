@@ -1,0 +1,194 @@
+# Anecnotes User Manual
+
+*Attendance and anecdotal records for junior and senior high school.* Draft for M5, version 0.1 (2026-11-30).
+
+> **Screenshots.** Every task has a screenshot placeholder `[Screenshot N]`. The checklist in Appendix A lists them. Take them from the demo server with the demo accounts, which hold **sample data only**. Never capture real student names (RA 10173).
+
+---
+
+## 1. Introduction
+
+Anecnotes replaces two paper tasks:
+
+1. **Attendance.** An adviser takes roll call on a seat plan, and the school exports the DepEd **School Form 2 (SF2)** at the end of the month.
+2. **Anecdotal records.** A teacher writes a short note about a student's behavior. The system suggests a **category and severity** (an AI classifier, labeled as machine-generated), raises **behavior flags** when a pattern repeats, and the guidance office reviews them.
+
+The app runs in a web browser on a computer and as an Android app on a phone.
+
+| Role | What they do in Anecnotes |
+|---|---|
+| **Teacher** | Write and edit their own anecdotes. |
+| **Adviser** (a teacher assigned to a section) | Everything a teacher does, plus the seat plan, roll call, SF2 export and statistics for their own sections. |
+| **Guidance** | Read all anecdotes, correct AI categories, resolve anecdotes, review behavior flags and AI summaries, view statistics. |
+| **Admin** | Manage accounts, sections and students, import SF1 class lists, correct attendance after the 15-minute window, read the audit log, view statistics. |
+
+The AI only gives guidance. It never decides anything about a student. Student names are removed before any text is sent to the AI service.
+
+## 2. Getting started
+
+### 2.1 Opening the app
+
+- **Web:** open the address your school administrator gives you, for example `https://<school-address>/`. Supported browsers are current versions of Chrome, Edge and Firefox.
+- **Android:** install the Anecnotes app (Android 10 or newer) that your administrator provides.
+
+### 2.2 Getting an account
+
+Accounts are created by the **admin**; there is no self sign-up. The admin gives you your email and a **temporary password**. Change it after your first sign-in (section 2.4).
+
+### 2.3 Signing in and out
+
+1. Enter your **email** and **password**.
+2. Tap **Sign in**. `[Screenshot 1: sign-in screen]`
+3. To sign out, tap the **account icon** (top right), then **Sign out**.
+
+After several wrong passwords the account is locked for a short time. Wait, then try again, or ask the admin.
+
+### 2.4 Changing your password
+
+1. Tap the **account icon**, then **Change password**.
+2. Enter your current password and the new one (at least 10 characters) twice.
+3. Tap **Save**. Your other devices are signed out. `[Screenshot 2: change password dialog]`
+
+### 2.5 Forgot your password?
+
+Ask the admin to **reset** it (section 6.1). They will give you a new temporary password.
+
+### 2.6 Finding your way around
+
+The bottom bar has **Sections**, **Anecdotes** and, for guidance and admins, **Flags**. The **account icon** in the top bar holds your name and role, plus the tools your role allows. `[Screenshot 3: home screen with bottom bar]`
+
+---
+
+## 3. Teacher
+
+### 3.1 Write an anecdote
+
+1. Open **Anecdotes** and tap **+ Anecdote**.
+2. Choose the **student**, the date and time, and optionally the location.
+3. Describe **what happened**, factually: what you saw and heard, not your opinion. Add the **action taken**, if any.
+4. Tap **Save**. `[Screenshot 4: anecdote form]`
+
+After a few seconds the anecdote shows an **AI category and severity**, marked as machine-generated. `[Screenshot 5: anecdote with AI result]`
+
+### 3.2 Find, edit or delete your anecdotes
+
+1. In **Anecdotes**, search or filter the list. `[Screenshot 6: anecdote list with filters]`
+2. Tap an anecdote to open it.
+3. Tap **Edit** to change it, or **Delete** to remove it. You can change only the anecdotes you wrote.
+
+---
+
+## 4. Adviser
+
+Advisers do everything in chapter 3, plus the tasks below for **their own sections**.
+
+### 4.1 Seat plan
+
+1. Open **Sections** and tap your section.
+2. Switch to **Seat plan** and drag each student to their seat.
+3. Tap **Save**. "Seat plan saved." appears. `[Screenshot 7: seat plan]`
+
+### 4.2 Take attendance (roll call)
+
+1. In your section, tap **Take attendance**.
+2. Every student starts as present. Tap a student's seat to cycle the mark: present, absent, late, excused.
+3. Tap **Save**. `[Screenshot 8: roll call on the seat plan]`
+
+**15-minute correction window.** You can correct a roll call for **15 minutes** after you first save it. After that, only the admin can change it, and the admin must give a reason. A **⚠ clock** warning means the phone's clock was more than 10 minutes off when you saved; the admin reviews these. `[Screenshot 9: roll call with ⚠ clock warning]`
+
+### 4.3 Export SF2
+
+1. In your section, tap **Export SF2**.
+2. Choose the **month**. The SF2 Excel file downloads. `[Screenshot 10: SF2 month picker]`
+
+### 4.4 Statistics
+
+Tap the **account icon**, then **Statistics**. The screen shows the attendance rate of your sections per month, anecdotes per category per month, and open versus resolved behavior flags. `[Screenshot 11: statistics]`
+
+---
+
+## 5. Guidance
+
+### 5.1 Review anecdotes
+
+1. Open **Anecdotes**. You can see the anecdotes of all teachers.
+2. Open one to read the full text and the AI result.
+3. If the AI is wrong, tap **Change category**, choose the correct category and severity, and give a **reason**. Your correction always overrides the AI. `[Screenshot 12: correct the category]`
+4. When the matter is handled, tap **Resolve** and write a resolution note. `[Screenshot 13: resolve anecdote]`
+
+### 5.2 Behavior flags
+
+The system raises a flag when a student has **3 or more anecdotes in one category within 30 days**, or **any high-severity anecdote**.
+
+1. Open **Flags**. The tabs are **To review**, **Confirmed** and **Dismissed**. `[Screenshot 14: flag list]`
+2. Open a flag to see the anecdotes behind it.
+3. Read the **AI summary**. It is marked machine-generated, and each sentence links to the anecdotes it is based on. Use it as guidance only. `[Screenshot 15: flag with AI summary]`
+4. Tap **Confirm** if it needs follow-up, or **Dismiss** if it does not, and add a note.
+
+### 5.3 Statistics
+
+As in section 4.4, but for all sections.
+
+---
+
+## 6. Admin
+
+### 6.1 Manage accounts
+
+1. Tap the **account icon**, then **Manage accounts**. `[Screenshot 16: account list]`
+2. **Create:** tap **New account**. Enter the name, email, role and a temporary password (at least 10 characters), then tap **Create**. Give the person the password privately. `[Screenshot 17: new account dialog]`
+3. Open the **⋮** menu beside an account to:
+   - **Lock for 24 hours** or **Unlock**
+   - **Deactivate** (for staff who left) or **Reactivate**
+   - **Reset password**
+
+   Locking, deactivating and resetting sign the user out of every device at once. You cannot lock or deactivate your own account.
+
+### 6.2 Sections and students
+
+1. Open **Sections**. Tap **+** to add a section, or open a section and choose **Edit section / adviser** to change its name or adviser. `[Screenshot 18: section form]`
+2. In a section, tap **Add student** to enrol a student by hand, or open a student to edit or transfer them.
+
+### 6.3 Import an SF1 class list
+
+1. Tap the **account icon**, then **Import SF1 class list**.
+2. Choose the SF1 Excel file and the section.
+3. Check the **preview** (new, matched and problem rows), then tap **Confirm**. `[Screenshot 19: SF1 import preview]`
+
+### 6.4 Correct attendance after the window
+
+Open the roll call, change the marks, tap **Save change**, and enter the **reason for the change**. Both the old and the new marks are written to the audit log.
+
+### 6.5 Audit log
+
+Tap the **account icon**, then **Audit log**. Filter by action or date. Tap an entry to see its old and new values. The log cannot be edited. `[Screenshot 20: audit log]`
+
+---
+
+## 7. Troubleshooting and FAQ
+
+| Problem | What to do |
+|---|---|
+| "Invalid credentials" | Check your email and Caps Lock. After several failures, wait a few minutes or ask the admin. |
+| Signed out suddenly | Your password was changed or reset, or the admin locked or deactivated your account. Sign in again or contact the admin. |
+| The anecdote shows no AI category | The AI service may be busy. The anecdote is saved, and the analysis is retried. Guidance can set the category by hand. |
+| "The correction window has closed" | More than 15 minutes have passed since the roll call was first saved. Ask the admin to correct it. |
+| ⚠ clock on a roll call | Set the phone's date and time to automatic. |
+| SF2 does not download | Allow downloads or pop-ups for the site, then try again. |
+| A student is missing from a section | Ask the admin to import the SF1 or add the student. |
+
+**Is my data sent to the AI?** Only the anecdote text, with names removed. No names, IDs or contact details are sent.
+
+**Can I delete an anecdote someone else wrote?** No. Only the author can edit or delete their own anecdotes.
+
+## 8. Contact and support
+
+For accounts, passwords and data corrections, contact your school's **Anecnotes administrator**. For technical issues, contact the system developer: *[name, BSIT 4Cx, contact to be filled in]*.
+
+---
+
+## Appendix A. Screenshot checklist
+
+Take each screenshot from the demo server with the demo accounts (`admin@`, `adviser@`, `teacher@`, `guidance@demo.anecnotes.test`). Save them as `docs/02-user-manual/screenshots/NN-name.png` and replace each `[Screenshot N: …]` placeholder with an image link.
+
+1 sign-in · 2 change password · 3 home · 4 anecdote form · 5 AI result · 6 anecdote list · 7 seat plan · 8 roll call · 9 clock ⚠ · 10 SF2 month · 11 statistics · 12 correct category · 13 resolve · 14 flag list · 15 flag + AI summary · 16 accounts · 17 new account · 18 section form · 19 SF1 preview · 20 audit log
