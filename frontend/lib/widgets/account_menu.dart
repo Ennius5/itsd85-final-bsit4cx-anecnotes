@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
+import '../screens/audit_log_screen.dart';
 import '../screens/sf1_import_screen.dart';
 import 'change_password_dialog.dart';
 
@@ -19,6 +20,7 @@ class AccountMenu extends StatelessWidget {
         if (v == 'signout') auth.signOut();
         if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
         if (v == 'password') _changePassword(context);
+        if (v == 'audit') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuditLogScreen()));
       },
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -29,6 +31,7 @@ class AccountMenu extends StatelessWidget {
           ),
         ),
         if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
+        if (user.isAdmin) const PopupMenuItem(value: 'audit', child: Text('Audit log')),
         const PopupMenuItem(value: 'password', child: Text('Change password')),
         const PopupMenuItem(value: 'signout', child: Text('Sign out')),
       ],
