@@ -8,6 +8,7 @@ import 'package:anecnotes/main.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/intl.dart';
 
 class MemoryTokenStore implements TokenStore {
   String? token;
@@ -39,9 +40,7 @@ class FakeServer {
   final confirmedImports = <String>[];
 
   /// Sections visible to this user, and one section's students.
-  late final sections = <Map<String, dynamic>>[
-    if (role != 'teacher' || userId == 1) section(),
-  ];
+  late final sections = <Map<String, dynamic>>[if (role != 'teacher' || userId == 1) section()];
   final enrollments = <Map<String, dynamic>>[
     enrollment(7, 'Dela Cruz', 'Juan', 'M'),
     enrollment(8, 'Reyes', 'Ana', 'F'),
@@ -51,53 +50,89 @@ class FakeServer {
   final savedSections = <Map<String, dynamic>>[];
   final savedSeatPlans = <Map<String, dynamic>>[];
 
+  /// Saved roll calls as the API returns them; posted bodies in [attendancePosts].
+  final rollCalls = <Map<String, dynamic>>[];
+  final attendancePosts = <Map<String, dynamic>>[];
+
+  static Map<String, dynamic> rollCall({
+    String id = 'rc-1',
+    String period = 'whole_day',
+    Map<int, String> statuses = const {},
+    Duration windowLeft = const Duration(minutes: 10),
+  }) => {
+    'id': id,
+    'section_id': 5,
+    'session_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
+    'period': period,
+    'taken_by': {'id': 1, 'name': 'Maria Santos'},
+    'edit_window_ends_at': DateTime.now().toUtc().add(windowLeft).toIso8601String(),
+    'clock_skew': false,
+    'records': [
+      for (final MapEntry(:key, :value) in statuses.entries) {'id': 'r$key', 'enrollment_id': key, 'status': value},
+    ],
+  };
+
   static Map<String, dynamic> section({int id = 5, String name = 'Rizal', int? adviserId = 1}) => {
-        'id': id,
-        'school_year_id': 1,
-        'grade_level': 8,
-        'name': name,
-        'label': '8-$name',
-        'adviser_id': adviserId,
-        'adviser': adviserId == null ? null : {'id': adviserId, 'name': 'Maria Santos'},
-        'school_year': '2026-2027',
-        'student_count': 2,
-        'seat_rows': 6,
-        'seat_cols': 7,
-      };
+    'id': id,
+    'school_year_id': 1,
+    'grade_level': 8,
+    'name': name,
+    'label': '8-$name',
+    'adviser_id': adviserId,
+    'adviser': adviserId == null ? null : {'id': adviserId, 'name': 'Maria Santos'},
+    'school_year': '2026-2027',
+    'student_count': 2,
+    'seat_rows': 6,
+    'seat_cols': 7,
+  };
 
   static Map<String, dynamic> enrollment(int id, String last, String first, String sex, {String status = 'active'}) => {
-        'id': id + 100,
-        'status': status,
-        'seat_row': null,
-        'seat_col': null,
-        'enrolled_on': '2026-06-15',
-        'student': {
-          'id': id,
-          'lrn': '99990000000$id',
-          'last_name': last,
-          'first_name': first,
-          'middle_name': null,
-          'sex': sex,
-          'birthdate': '2012-05-01',
-        },
-      };
+    'id': id + 100,
+    'status': status,
+    'seat_row': null,
+    'seat_col': null,
+    'enrolled_on': '2026-06-15',
+    'student': {
+      'id': id,
+      'lrn': '99990000000$id',
+      'last_name': last,
+      'first_name': first,
+      'middle_name': null,
+      'sex': sex,
+      'birthdate': '2012-05-01',
+    },
+  };
 
   static Map<String, dynamic> sf1Preview({String section = 'Sampaguita', String? fileYear = '2026-2027'}) => {
-        'import_id': 'imp-1',
-        'school_year': {'id': 1, 'name': '2026-2027'},
-        'file_school_year': fileYear,
-        'section': {'id': null, 'grade_level': 8, 'name': section, 'exists': false},
-        'to_add': 1,
-        'already_present': 1,
-        'errors': [
-          {'row': 9, 'message': 'LRN must be 12 digits.'},
-        ],
-        'learners': [
-          {'row': 7, 'lrn': '999900001001', 'name': 'Bautista, Kenneth Diaz', 'sex': 'M', 'birthdate': '2012-11-19', 'status': 'new'},
-          {'row': 8, 'lrn': '999900001002', 'name': 'Reyes, Maria Cruz', 'sex': 'F', 'birthdate': '2012-06-16', 'status': 'already_present'},
-        ],
-        'expires_at': '2026-11-30T10:00:00+00:00',
-      };
+    'import_id': 'imp-1',
+    'school_year': {'id': 1, 'name': '2026-2027'},
+    'file_school_year': fileYear,
+    'section': {'id': null, 'grade_level': 8, 'name': section, 'exists': false},
+    'to_add': 1,
+    'already_present': 1,
+    'errors': [
+      {'row': 9, 'message': 'LRN must be 12 digits.'},
+    ],
+    'learners': [
+      {
+        'row': 7,
+        'lrn': '999900001001',
+        'name': 'Bautista, Kenneth Diaz',
+        'sex': 'M',
+        'birthdate': '2012-11-19',
+        'status': 'new',
+      },
+      {
+        'row': 8,
+        'lrn': '999900001002',
+        'name': 'Reyes, Maria Cruz',
+        'sex': 'F',
+        'birthdate': '2012-06-16',
+        'status': 'already_present',
+      },
+    ],
+    'expires_at': '2026-11-30T10:00:00+00:00',
+  };
 
   static Map<String, dynamic> anecdote({
     String id = 'a1',
@@ -106,31 +141,40 @@ class FakeServer {
     Map<String, dynamic>? analysis,
     String description = 'Pushed a classmate during recess and called him names.',
   }) => {
-        'id': id,
-        'student_id': 7,
-        'student': {'id': 7, 'name': 'Dela Cruz, Juan', 'lrn': '999900000001'},
-        'section': '8-Rizal',
-        'author_id': authorId,
-        'author': 'Maria Santos',
-        'occurred_at': '2026-11-23T02:15:00Z',
-        'location': 'Canteen',
-        'description': description,
-        'action_taken': null,
-        'category_override': null,
-        'severity_override': null,
-        'status': status,
-        'resolved_by': null,
-        'resolved_at': null,
-        'resolution_note': null,
-        'analysis': analysis ??
-            {'status': 'done', 'category': 'aggression_bullying', 'severity': 'medium', 'confidence': 0.82, 'label': 'AI suggestion'},
-      };
+    'id': id,
+    'student_id': 7,
+    'student': {'id': 7, 'name': 'Dela Cruz, Juan', 'lrn': '999900000001'},
+    'section': '8-Rizal',
+    'author_id': authorId,
+    'author': 'Maria Santos',
+    'occurred_at': '2026-11-23T02:15:00Z',
+    'location': 'Canteen',
+    'description': description,
+    'action_taken': null,
+    'category_override': null,
+    'severity_override': null,
+    'status': status,
+    'resolved_by': null,
+    'resolved_at': null,
+    'resolution_note': null,
+    'analysis':
+        analysis ??
+        {
+          'status': 'done',
+          'category': 'aggression_bullying',
+          'severity': 'medium',
+          'confidence': 0.82,
+          'label': 'AI suggestion',
+        },
+  };
 
   late final client = MockClient((request) async {
     requests.add(request);
     final path = request.url.path.replaceFirst('/api/v1', '');
     final isJson = request.headers['content-type']?.startsWith('application/json') ?? false;
-    final body = request.body.isEmpty || !isJson ? <String, dynamic>{} : jsonDecode(request.body) as Map<String, dynamic>;
+    final body = request.body.isEmpty || !isJson
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
 
     http.Response json(Object data, [int status = 200]) =>
         http.Response(jsonEncode(data), status, headers: {'content-type': 'application/json'});
@@ -152,7 +196,12 @@ class FakeServer {
     if (path == '/imports/sf1') {
       final form = request.body;
       if (form.contains('filename="prices.xlsx"')) {
-        return json({'message': 'Not an SF1.', 'errors': {'file': ['This does not look like an SF1: no "LRN" column header was found.']}}, 422);
+        return json({
+          'message': 'Not an SF1.',
+          'errors': {
+            'file': ['This does not look like an SF1: no "LRN" column header was found.'],
+          },
+        }, 422);
       }
       if (form.contains('filename="nosection.xlsx"') && !form.contains('name="section_name"')) {
         return json({
@@ -169,16 +218,62 @@ class FakeServer {
     final confirm = RegExp(r'^/imports/sf1/([^/]+)/confirm$').firstMatch(path);
     if (confirm != null) {
       confirmedImports.add(confirm.group(1)!);
-      return json({'section_id': 5, 'section_created': true, 'students_created': 1, 'enrollments_created': 2, 'transferred': 0});
+      return json({
+        'section_id': 5,
+        'section_created': true,
+        'students_created': 1,
+        'enrollments_created': 2,
+        'transferred': 0,
+      });
     }
     if (path == '/sections' && request.method == 'GET') {
-      return json({'data': sections, 'meta': {'current_page': 1, 'last_page': 1, 'total': sections.length}});
+      return json({
+        'data': sections,
+        'meta': {'current_page': 1, 'last_page': 1, 'total': sections.length},
+      });
     }
     if (path == '/sections' && request.method == 'POST') {
       savedSections.add(body);
       final s = section(id: 6, name: body['name'] as String, adviserId: body['adviser_id'] as int?);
       sections.add(s);
       return json({'data': s}, 201);
+    }
+    if (path == '/attendance-sessions' && request.method == 'GET') {
+      return json({'data': rollCalls});
+    }
+    if (path == '/attendance-sessions' && request.method == 'POST') {
+      attendancePosts.add(body);
+      final i = rollCalls.indexWhere((r) => r['id'] == body['id'] || r['period'] == body['period']);
+      if (i >= 0) {
+        final closed = DateTime.parse(rollCalls[i]['edit_window_ends_at'] as String).isBefore(DateTime.now());
+        if (closed && role != 'admin') {
+          return json({
+            'message': 'The 15-minute correction window for this roll call has closed. Ask an admin to change it.',
+          }, 403);
+        }
+        if (closed && body['reason'] == null) {
+          return json({
+            'message': 'Reason required.',
+            'errors': {
+              'reason': ['Give a reason.'],
+            },
+          }, 422);
+        }
+      }
+      final saved = rollCall(
+        id: body['id'] as String,
+        period: body['period'] as String,
+        statuses: {for (final r in body['records'] as List) (r as Map)['enrollment_id'] as int: r['status'] as String},
+        windowLeft: i >= 0
+            ? DateTime.parse(rollCalls[i]['edit_window_ends_at'] as String).difference(DateTime.now())
+            : const Duration(minutes: 15),
+      );
+      if (i >= 0) {
+        rollCalls[i] = saved;
+      } else {
+        rollCalls.add(saved);
+      }
+      return json({'data': saved}, i >= 0 ? 200 : 201);
     }
     if (RegExp(r'^/sections/\d+/seat-plan$').hasMatch(path)) {
       savedSeatPlans.add(body);
@@ -191,7 +286,9 @@ class FakeServer {
         savedSections.add(body);
         s.addAll(section(id: s['id'] as int, name: body['name'] as String, adviserId: body['adviser_id'] as int?));
       }
-      return json({'data': {...s, 'enrollments': enrollments}});
+      return json({
+        'data': {...s, 'enrollments': enrollments},
+      });
     }
     if (path == '/users') {
       return json({
@@ -223,10 +320,18 @@ class FakeServer {
     if (path == '/anecdotes' && request.method == 'GET') {
       final sid = request.url.queryParameters['student_id'];
       final list = sid == null ? anecdotes : anecdotes.where((a) => '${a['student_id']}' == sid).toList();
-      return json({'data': list, 'meta': {'current_page': 1, 'last_page': 1, 'total': list.length}});
+      return json({
+        'data': list,
+        'meta': {'current_page': 1, 'last_page': 1, 'total': list.length},
+      });
     }
     if (path == '/anecdotes' && request.method == 'POST') {
-      final a = anecdote(id: body['id'] as String, authorId: userId, description: body['description'] as String, analysis: {'status': 'pending', 'label': 'Analysis pending'});
+      final a = anecdote(
+        id: body['id'] as String,
+        authorId: userId,
+        description: body['description'] as String,
+        analysis: {'status': 'pending', 'label': 'Analysis pending'},
+      );
       anecdotes.insert(0, a);
       return json({'data': a}, 201);
     }
@@ -247,13 +352,23 @@ class FakeServer {
     return json({'message': 'Record not found.'}, 404);
   });
 
-  Map<String, dynamic> _user() => {'id': userId, 'name': 'Maria Santos', 'email': 'adviser@demo.test', 'role': role, 'is_active': true};
+  Map<String, dynamic> _user() => {
+    'id': userId,
+    'name': 'Maria Santos',
+    'email': 'adviser@demo.test',
+    'role': role,
+    'is_active': true,
+  };
 
   /// One screen, signed in, wired to this fake server.
   Widget screen(Widget child) {
     final api = ApiClient(httpClient: client, baseUri: Uri.parse('http://test/api/v1'))..token = 'tok';
     final auth = AuthController(api, MemoryTokenStore());
-    return AppScope(auth: auth, anecdotes: AnecdoteRepository(api), child: MaterialApp(home: child));
+    return AppScope(
+      auth: auth,
+      anecdotes: AnecdoteRepository(api),
+      child: MaterialApp(home: child),
+    );
   }
 
   /// Builds the app wired to this fake server.
