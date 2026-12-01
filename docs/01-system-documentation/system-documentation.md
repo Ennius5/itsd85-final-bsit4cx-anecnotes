@@ -599,7 +599,7 @@ flowchart LR
 | App | `APP_NAME`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_VERSION`, `FRONTEND_URL`, `HTTP_PORT` |
 | Database and queue | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `QUEUE_CONNECTION` |
 | Security | `LOGIN_MAX_ATTEMPTS`, `TOKEN_IDLE_DAYS` (1–30, default 7: days a phone may stay signed in offline), `BCRYPT_ROUNDS`, `DEMO_PASSWORD` |
-| Business rules | `ATTENDANCE_EDIT_WINDOW_MINUTES`, `FLAG_MIN_COUNT`, `FLAG_WINDOW_DAYS`, `FLAG_TRGM_THRESHOLD` (reserved) |
+| Business rules | `ABSENCE_STREAK_DAYS` (default 3), `ATTENDANCE_EDIT_WINDOW_MINUTES`, `FLAG_MIN_COUNT`, `FLAG_WINDOW_DAYS`, `FLAG_TRGM_THRESHOLD` (reserved) |
 | AI main provider | `AI_ENABLED`, `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, `AI_TIMEOUT_SECONDS`, `AI_MAX_REQUESTS_PER_MINUTE` |
 | AI fallback | `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_MODEL` (comma-separated list), `AI_FALLBACK_API_KEY`, `AI_FALLBACK_REASONING` |
 | Tunnel | `CLOUDFLARE_TUNNEL_TOKEN` (named tunnel with a fixed domain; optional) |

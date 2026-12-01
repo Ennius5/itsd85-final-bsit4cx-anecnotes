@@ -7,7 +7,20 @@ import '../models/models.dart';
 import '../widgets/account_menu.dart';
 import 'anecdote_detail_screen.dart';
 
-const _triggerLabels = {'count_rule': 'Repeated behavior', 'high_severity': 'High severity'};
+const _triggerLabels = {
+  'count_rule': 'Repeated behavior',
+  'high_severity': 'High severity',
+  'absence_streak': 'Consecutive absences',
+};
+
+/// The flag's category, or "Attendance" for an absence flag (not an anecdote category).
+String _categoryLabel(Map f) =>
+    f['trigger'] == 'absence_streak' ? 'Attendance' : categoryLabels[f['category']] ?? '${f['category']}';
+
+/// What the flag is based on: anecdotes, or school days absent in a row.
+String _basis(Map f) => f['trigger'] == 'absence_streak'
+    ? 'Absent ${f['anecdote_count']} school days in a row'
+    : '${f['anecdote_count']} anecdote(s)';
 
 /// Guidance and admin: behavior flags to review (US-14).
 class FlagListScreen extends StatefulWidget {
@@ -79,7 +92,11 @@ class _FlagListScreenState extends State<FlagListScreen> {
                           ListTile(
                             key: Key('flag-${f['id']}'),
                             leading: Icon(
-                              f['trigger'] == 'high_severity' ? Icons.priority_high : Icons.repeat,
+                              switch (f['trigger']) {
+                                'high_severity' => Icons.priority_high,
+                                'absence_streak' => Icons.event_busy,
+                                _ => Icons.repeat,
+                              },
                               color: f['trigger'] == 'high_severity' ? Theme.of(context).colorScheme.error : null,
                             ),
                             title: Text(
@@ -87,7 +104,7 @@ class _FlagListScreenState extends State<FlagListScreen> {
                             ),
                             subtitle: Text(
                               [
-                                categoryLabels[f['category']] ?? f['category'],
+                                _categoryLabel(f),
                                 _triggerLabels[f['trigger']] ?? f['trigger'],
                                 '${f['anecdote_count']} anecdote(s)',
                                 if ((f['student'] as Map)['section'] != null) (f['student'] as Map)['section'],
@@ -223,11 +240,11 @@ class _FlagDetailScreenState extends State<FlagDetailScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '${categoryLabels[f['category']] ?? f['category']} · ${_triggerLabels[f['trigger']] ?? f['trigger']}',
+            '${_categoryLabel(f)} · ${_triggerLabels[f['trigger']] ?? f['trigger']}',
             style: theme.textTheme.titleMedium,
           ),
           Text(
-            '${f['anecdote_count']} anecdote(s), ${fmt.format(DateTime.parse(f['window_start'] as String))} – '
+            '${_basis(f)}, ${fmt.format(DateTime.parse(f['window_start'] as String))} – '
             '${fmt.format(DateTime.parse(f['window_end'] as String))}${student['section'] == null ? '' : ' · ${student['section']}'}',
           ),
           if (f['status'] != 'pending')

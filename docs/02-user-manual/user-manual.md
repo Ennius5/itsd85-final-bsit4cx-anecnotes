@@ -149,7 +149,7 @@ Tap the **account icon**, then **Statistics**. The screen shows the attendance r
 
 ### 5.2 Behavior flags
 
-The system raises a flag when a student has **3 or more anecdotes in one category within 30 days**, or **any high-severity anecdote**.
+The system raises a flag when a student has **3 or more anecdotes in one category within 30 days**, **any high-severity anecdote**, or is **absent 3 school days in a row** (only days with a roll call count; weekends and holidays are skipped; excused, late or present breaks the streak). Absence flags show the dates instead of anecdotes and have no AI summary. The adviser also sees "Absent N school days in a row" on the student's attendance card.
 
 1. Open **Flags**. The tabs are **To review**, **Confirmed** and **Dismissed**. `[Screenshot 14: flag list]`
 2. Open a flag to see the anecdotes behind it.

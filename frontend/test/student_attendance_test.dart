@@ -15,4 +15,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Wed, Nov 25 · Absent'), findsOneWidget);
   });
+
+  testWidgets('the attendance card warns about absences in a row', (tester) async {
+    final server = FakeServer(role: 'guidance', userId: 7)..absenceStreak = 3;
+    await openRizal(tester, server);
+    await tester.tap(find.text('Dela Cruz, Juan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Absent 3 school days in a row'), findsOneWidget);
+  });
 }
