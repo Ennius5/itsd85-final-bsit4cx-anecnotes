@@ -10,15 +10,15 @@ import 'anecdote_detail_screen.dart';
 const _triggerLabels = {
   'count_rule': 'Repeated behavior',
   'high_severity': 'High severity',
-  'consecutive_absence': 'Consecutive absences',
+  'absence_streak': 'Consecutive absences',
 };
 
 /// The flag's category, or "Attendance" for an absence flag (not an anecdote category).
 String _categoryLabel(Map f) =>
-    f['trigger'] == 'consecutive_absence' ? 'Attendance' : categoryLabels[f['category']] ?? '${f['category']}';
+    f['trigger'] == 'absence_streak' ? 'Attendance' : categoryLabels[f['category']] ?? '${f['category']}';
 
 /// What the flag is based on: anecdotes, or school days absent in a row.
-String _basis(Map f) => f['trigger'] == 'consecutive_absence'
+String _basis(Map f) => f['trigger'] == 'absence_streak'
     ? 'Absent ${f['anecdote_count']} school days in a row'
     : '${f['anecdote_count']} anecdote(s)';
 
@@ -94,7 +94,7 @@ class _FlagListScreenState extends State<FlagListScreen> {
                             leading: Icon(
                               switch (f['trigger']) {
                                 'high_severity' => Icons.priority_high,
-                                'consecutive_absence' => Icons.event_busy,
+                                'absence_streak' => Icons.event_busy,
                                 _ => Icons.repeat,
                               },
                               color: f['trigger'] == 'high_severity' ? Theme.of(context).colorScheme.error : null,

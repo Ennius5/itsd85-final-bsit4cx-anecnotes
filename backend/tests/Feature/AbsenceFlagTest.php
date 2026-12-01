@@ -30,7 +30,7 @@ it('raises a flag on the third school day absent in a row, skipping the weekend'
 
     mark($this, '2026-11-30', 'absent'); // Mon (no roll calls on the weekend)
     $flag = BehaviorFlag::sole();
-    expect($flag->trigger)->toBe('consecutive_absence')
+    expect($flag->trigger)->toBe('absence_streak')
         ->and($flag->anecdote_count)->toBe(3)
         ->and($flag->window_start->toDateString())->toBe('2026-11-26')
         ->and($flag->window_end->toDateString())->toBe('2026-11-30');
@@ -60,6 +60,6 @@ it('shows the streak on the student attendance card and the flag to guidance wit
 
     Sanctum::actingAs(User::factory()->guidance()->create());
     $this->getJson('/api/v1/behavior-flags/'.BehaviorFlag::sole()->id)->assertOk()
-        ->assertJsonPath('data.trigger', 'consecutive_absence')
+        ->assertJsonPath('data.trigger', 'absence_streak')
         ->assertJsonPath('data.summary', null);
 });

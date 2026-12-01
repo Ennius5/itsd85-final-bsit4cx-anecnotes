@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  */
 class AbsenceDetector
 {
-    public const TRIGGER = 'consecutive_absence';
+    public const TRIGGER = 'absence_streak';
 
     public const CATEGORY = 'attendance_absence';
 
