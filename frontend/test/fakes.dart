@@ -264,8 +264,17 @@ class FakeServer {
       });
     }
     if (path == '/stats') {
+      final section = request.url.queryParameters['section_id'];
       return json({
         'data': {
+          'section_id': section == null ? null : int.parse(section),
+          'sections': [
+            {'id': 5, 'label': 'Grade 8 - Rizal'},
+            {'id': 6, 'label': 'Grade 9 - Bonifacio'},
+          ],
+          'top_categories': [
+            {'category': section == null ? 'attendance_tardiness' : 'aggression_bullying', 'count': 3},
+          ],
           'attendance': [
             {
               'section_id': 5,

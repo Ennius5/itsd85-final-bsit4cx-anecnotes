@@ -13,6 +13,7 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   Map<String, dynamic>? _data;
+  int? _sectionId; // null = all sections I may see
   String? _error;
 
   @override
@@ -24,7 +25,10 @@ class _StatsScreenState extends State<StatsScreen> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final j = await AppScope.of(context).auth.api.get('/stats');
+      final j = await AppScope.of(context).auth.api.get(
+        '/stats',
+        query: {if (_sectionId != null) 'section_id': '$_sectionId'},
+      );
       setState(() => _data = j['data'] as Map<String, dynamic>);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -45,6 +49,8 @@ class _StatsScreenState extends State<StatsScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  _sectionPicker((d['sections'] as List).cast<Map<String, dynamic>>()),
+                  _top((d['top_categories'] as List).cast<Map<String, dynamic>>()),
                   _flags(d['flags'] as Map<String, dynamic>),
                   _section('Attendance rate per section per month', 'Present and late count as attended.', [
                     for (final r in (d['attendance'] as List).cast<Map<String, dynamic>>())
@@ -59,6 +65,34 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
     );
+  }
+
+  Widget _sectionPicker(List<Map<String, dynamic>> sections) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: DropdownButtonFormField<int?>(
+      key: const Key('stats-section'),
+      initialValue: _sectionId,
+      decoration: const InputDecoration(labelText: 'Show', border: OutlineInputBorder()),
+      items: [
+        const DropdownMenuItem<int?>(value: null, child: Text('All sections')),
+        for (final s in sections) DropdownMenuItem<int?>(value: s['id'] as int, child: Text('${s['label']}')),
+      ],
+      onChanged: (v) {
+        setState(() {
+          _sectionId = v;
+          _data = null;
+        });
+        _load();
+      },
+    ),
+  );
+
+  Widget _top(List<Map<String, dynamic>> rows) {
+    final max = rows.isEmpty ? 1 : rows.first['count'] as int;
+    return _section('Most common anecdote categories', 'Last 30 days, most frequent first.', [
+      for (final r in rows)
+        _Bar((r['category'] as String).replaceAll('_', ' '), (r['count'] as int) / max, '${r['count']}'),
+    ]);
   }
 
   Widget _flags(Map<String, dynamic> f) {

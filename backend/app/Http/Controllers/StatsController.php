@@ -30,6 +30,15 @@ class StatsController extends Controller
         $sections = Section::query()
             ->when(! $all, fn (Builder $q) => $q->where('adviser_id', $user->id))
             ->get()->keyBy('id');
+        /** Sections this user may pick from, for the section filter. */
+        $choices = $sections->map(fn (Section $s) => ['id' => $s->id, 'label' => $s->label()])->sortBy('label')->values();
+
+        $sectionId = $request->integer('section_id') ?: null;
+        if ($sectionId !== null) {
+            abort_unless($sections->has($sectionId), 403, 'You cannot see statistics for that section.');
+            $sections = $sections->filter(fn (Section $s) => $s->id === $sectionId);
+        }
+        $filter = ! $all || $sectionId !== null; // otherwise school-wide
         $ids = $sections->keys()->all();
 
         $attendance = AttendanceRecord::query()
@@ -56,13 +65,18 @@ class StatsController extends Controller
             })->sortBy([['month', 'asc'], ['section', 'asc']])->values();
 
         $anecdotes = Anecdote::query()
-            ->when(! $all, fn (Builder $q) => $q->whereIn('section_id', $ids))
+            ->when($filter, fn (Builder $q) => $q->whereIn('section_id', $ids))
             ->get(['id', 'occurred_at', 'category_override']);
         $ai = AiAnalysis::whereIn('anecdote_id', $anecdotes->pluck('id'))
             ->where('kind', 'classification')->where('outcome', '!=', 'failed')
             ->orderBy('id')->get(['anecdote_id', 'category'])->keyBy('anecdote_id'); // last one wins
+        $category = fn (Anecdote $a): string => $a->category_override->value ?? $ai->get($a->id)->category ?? 'unclassified';
+        $since = now()->subDays(30);
+        $top = $anecdotes->filter(fn (Anecdote $a) => $a->occurred_at->gte($since))
+            ->countBy($category)->sortDesc()
+            ->map(fn (int $n, string $c) => ['category' => $c, 'count' => $n])->values();
         $byCategory = $anecdotes
-            ->groupBy(fn (Anecdote $a) => $a->occurred_at->format('Y-m').'|'.($a->category_override->value ?? $ai->get($a->id)->category ?? 'unclassified'))
+            ->groupBy(fn (Anecdote $a) => $a->occurred_at->format('Y-m').'|'.$category($a))
             ->map(function ($rows, string $key) {
                 [$month, $category] = explode('|', $key);
 
@@ -70,12 +84,17 @@ class StatsController extends Controller
             })->sortBy([['month', 'asc'], ['category', 'asc']])->values();
 
         $flags = BehaviorFlag::query()
-            ->when(! $all, fn (Builder $q) => $q->whereHas('student.currentEnrollment', fn ($e) => $e->whereIn('section_id', $ids)))
+            ->when($filter, fn (Builder $q) => $q->whereHas('student.currentEnrollment', fn ($e) => $e->whereIn('section_id', $ids)))
             ->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
 
         return response()->json(['data' => [
             'attendance' => $attendance,
             'anecdotes' => $byCategory,
+            /** Most common categories in the last 30 days, most frequent first. */
+            'top_categories' => $top,
+            /** `null` = all sections the user may see. */
+            'section_id' => $sectionId,
+            'sections' => $choices,
             /** pending = open; confirmed and dismissed = resolved */
             'flags' => [
                 'pending' => (int) ($flags['pending'] ?? 0),
