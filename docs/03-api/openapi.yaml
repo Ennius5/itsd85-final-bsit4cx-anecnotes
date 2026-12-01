@@ -677,6 +677,7 @@ paths:
         Roles: the section's adviser; admin at any time (reason required after the window).
         Idempotent on `id`. Edits by the adviser are accepted only while the device time is
         within 15 minutes of `device_started_at`; otherwise `403`.
+        Offline sync: a save older than the latest one gets `409` with `current`; `force: true` overrides (window rules apply).
       x-roles: [admin, teacher]
       requestBody:
         required: true
@@ -802,6 +803,7 @@ paths:
       description: |
         Roles: the author (text, until resolved); guidance and admin (category and severity overrides).
         Changing `description` queues a new analysis. Audit-logged.
+        Offline sync: if `base_updated_at` is older than the anecdote, `409` with `current`; `force: true` overrides (audit-logged).
       x-roles: [admin, teacher, guidance]
       requestBody:
         required: true
@@ -846,7 +848,7 @@ paths:
       tags: [Anecdotes]
       operationId: resolveAnecdote
       summary: Resolve an anecdote
-      description: "Roles: guidance. Audit-logged."
+      description: "Roles: guidance. Audit-logged. With `base_updated_at` (queued offline), answers `409` with `current` if the anecdote changed since; `force: true` resolves anyway."
       x-roles: [guidance]
       requestBody:
         required: true
@@ -1266,6 +1268,7 @@ components:
         session_date: { type: string, format: date }
         period: { type: string, enum: [am, pm, whole_day] }
         device_time: { type: string, format: date-time, description: Phone clock at the moment of this save }
+        force: { type: boolean, description: "Apply a stale save after the user chose it in the conflict screen. The window is then judged by `device_sent_at`." }
         device_sent_at: { type: string, format: date-time, description: "Phone clock when the request was actually sent. Set by offline sync for a queued roll call, so a late sync is not flagged as clock skew." }
         reason: { type: string, description: Required for admin edits after the window }
         records: { type: array, items: { $ref: "#/components/schemas/AttendanceRecordInput" } }

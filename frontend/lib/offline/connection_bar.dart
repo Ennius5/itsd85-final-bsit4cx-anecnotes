@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'conflict_screen.dart';
 import 'offline_sync.dart';
 
 /// Bottom strip on every screen of the Android app: online state, unsynced items, "Sync now" and the server
@@ -48,13 +49,24 @@ class ConnectionBar extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (sync.conflicts.isNotEmpty)
+                    TextButton.icon(
+                      key: const Key('conflicts'),
+                      icon: Icon(Icons.call_split, color: theme.colorScheme.error),
+                      label: Text('${sync.conflicts.length} conflict${sync.conflicts.length == 1 ? '' : 's'}'),
+                      onPressed: () => navigatorKey.currentState?.push(
+                        MaterialPageRoute<void>(builder: (_) => ConflictScreen(sync: sync)),
+                      ),
+                    ),
+                  if (sync.needsStaleReview)
+                    TextButton(key: const Key('review-old'), onPressed: _reviewOld, child: const Text('Review')),
                   if (sync.failures.isNotEmpty)
                     IconButton(
                       // No tooltips here: the bar sits outside the navigator's overlay.
                       icon: Icon(Icons.warning_amber, color: theme.colorScheme.error, semanticLabel: 'Items the server refused'),
                       onPressed: () => _showFailures(),
                     ),
-                  if (sync.pending > 0 && !sync.syncing)
+                  if (sync.pending > 0 && !sync.syncing && !sync.needsStaleReview)
                     TextButton(key: const Key('sync-now'), onPressed: sync.syncNow, child: const Text('Sync now')),
                   IconButton(
                     key: const Key('server-address'),
@@ -73,6 +85,43 @@ class ConnectionBar extends StatelessWidget {
   void _editServer() {
     final context = navigatorKey.currentContext;
     if (context != null) showDialog<void>(context: context, builder: (_) => ServerDialog(sync: sync));
+  }
+
+  /// Unsent records older than a few days (e.g. a phone found again): send them, or drop them for the server's data.
+  void _reviewOld() {
+    final context = navigatorKey.currentContext;
+    final oldest = sync.oldestQueued;
+    if (context == null || oldest == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Old records on this phone'),
+        content: Text(
+          'This phone has ${sync.pending} record(s) that never reached the server, the oldest from '
+          '${DateFormat('MMM d, h:mm a').format(oldest)}.\n\n'
+          'Send them: new anecdotes are added; anything changed on the server since will be shown as a conflict '
+          'for you to decide.\n\nDiscard them: the server\'s data stays as it is.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('discard-old'),
+            onPressed: () {
+              sync.discardQueue();
+              Navigator.pop(c);
+            },
+            child: const Text('Discard them'),
+          ),
+          FilledButton(
+            key: const Key('send-old'),
+            onPressed: () {
+              sync.approveStale();
+              Navigator.pop(c);
+            },
+            child: const Text('Send them'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showFailures() {

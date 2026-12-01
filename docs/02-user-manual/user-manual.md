@@ -49,6 +49,8 @@ If you have signed in on the phone before, you can keep working without a connec
 - They are sent automatically when the connection returns, or when you tap **Sync now** on the bar.
 - The 15-minute correction window still runs by the phone's clock.
 - **Editing**, **correcting the category** and **resolving** an anecdote also work offline, for anecdotes you opened while online; they sync like new records. If someone changed the same anecdote in the meantime, the last change to reach the server wins (both are kept in the audit log).
+- **Conflicts.** If something you changed offline was changed on the server in the meantime (for example by you on another device), the server keeps its newer version and the bar shows **"1 conflict"**. Tap it to see both versions side by side. Choose **Keep server version**, **Use phone version**, or for anecdote edits tick the fields you want from the phone and tap **Apply my picks**. A roll call can only be replaced while you may still edit it (15-minute window, or an admin). `[Screenshot 22: conflict screen]`
+- **Old records.** If records stayed unsent for more than 3 days (for example a phone that was lost), nothing is sent until you tap **Review** on the bar and choose **Send them** or **Discard them**.
 - SF2 export and admin tasks need a connection. SF1 import is only on the web app. Before an SF2 export, the app warns you if records on this phone have not synced yet.
 - If the server refuses a synced record (for example, the correction window had closed), a ⚠ appears on the bar; tap it to see what was not saved.
 - Signing out deletes everything stored on the phone. If records are still waiting, you are asked first.

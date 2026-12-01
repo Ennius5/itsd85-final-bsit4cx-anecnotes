@@ -71,7 +71,7 @@ def example_json(value) -> str:
 
     def dump(v, indent=0):
         flat = json.dumps(v, ensure_ascii=False, default=str)
-        if len(flat) + indent <= 125 or not isinstance(v, (dict, list)):
+        if len(flat) + indent <= 140 or not isinstance(v, (dict, list)):
             return flat
         pad = " " * (indent + 2)
         if isinstance(v, dict):
