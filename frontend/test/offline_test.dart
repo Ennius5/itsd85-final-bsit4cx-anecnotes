@@ -19,6 +19,7 @@ Future<(ApiClient, OfflineSync)> offlineClient(FakeServer server) async {
 }
 
 void main() {
+  exportTests();
   test('normalizes typed server addresses', () {
     expect(OfflineSync.normalizeServer('abc.trycloudflare.com').toString(), 'https://abc.trycloudflare.com/api/v1');
     expect(OfflineSync.normalizeServer('http://192.168.1.5:8088/').toString(), 'http://192.168.1.5:8088/api/v1');
@@ -125,5 +126,27 @@ void main() {
     await tester.tap(find.byKey(const Key('sync-now')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Online · synced'), findsOneWidget);
+  });
+}
+
+void exportTests() {
+  test('warns before an SF2 export while records are unsynced', () async {
+    final server = FakeServer();
+    final (api, sync) = await offlineClient(server);
+    expect(sync.exportWarning(), isNull);
+
+    server.offline = true;
+    await AnecdoteRepository(api).create(studentId: 101, occurredAt: DateTime(2026, 11, 30, 9), description: 'Late.');
+    expect(sync.exportWarning(), contains('1 record(s) on this phone have not reached the server'));
+  });
+
+  testWidgets('the phone app has no SF1 import', (tester) async {
+    final server = FakeServer(role: 'admin', userId: 3);
+    await tester.pumpWidget(await server.offlineApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Import SF1 class list'), findsNothing);
+    expect(find.text('Audit log'), findsOneWidget);
   });
 }

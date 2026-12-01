@@ -209,6 +209,21 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     }
   }
 
+  /// Why an SF2 exported now may be incomplete, or null. The SF2 is built on the server, so it only has what synced.
+  String? exportWarning() {
+    if (pending > 0) {
+      final oldest = DateTime.tryParse(_outbox.first['queued_at'] as String? ?? '')?.toLocal();
+      final days = oldest == null ? 0 : DateTime.now().difference(oldest).inDays;
+      return '$pending record(s) on this phone have not reached the server'
+          '${days >= 1 ? ', the oldest from $days day(s) ago' : ''}, so this SF2 will not include them. '
+          'Tap "Sync now" on the bar first.';
+    }
+    if (failures.isNotEmpty) {
+      return 'Some records from this phone were refused by the server (see ⚠ on the bar) and are not in this SF2.';
+    }
+    return null;
+  }
+
   void clearFailures() {
     failures.clear();
     notifyListeners();

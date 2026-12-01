@@ -34,7 +34,9 @@ class AccountMenu extends StatelessWidget {
             '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}',
           ),
         ),
-        if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
+        // Import is web-only: the phone app syncs and uploads, it does not set up the school year.
+        if (user.isAdmin && AppScope.of(context).sync == null)
+          const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
         if (user.isAdmin) const PopupMenuItem(value: 'accounts', child: Text('Manage accounts')),
         if (user.isAdmin) const PopupMenuItem(value: 'audit', child: Text('Audit log')),
         if (user.isAdmin || user.isGuidance || user.advisedSections.isNotEmpty)
