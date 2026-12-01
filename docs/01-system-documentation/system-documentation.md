@@ -533,19 +533,27 @@ The full test-case list with pass/fail is Appendix C. **TODO:** add a coverage s
 
 ## Evaluation of the Integrated Technology (T5)
 
-The evaluation plan is described in Section 4.6 (integration design, §10). **TODO (M5): run it and fill in Table 6.2.**
+The evaluation plan is described in Section 4.6 (integration design, §10). It was run on 2026-12-01 with `php artisan ai:evaluate`, which sends each test item through the production classifier (prompt `classify.v1`, name redaction, answer validation and provider fallback) without saving to the database. The test set has 64 synthetic anecdotes, 8 per category, in English, Filipino and Taglish, labeled by hand before the run. There are also 10 simulated student timelines, 5 of which should raise a flag. The flag rule was applied to the AI's labels. The files and the full report (confusion matrix, per-category scores, every prediction) are in `docs/evaluation/`.
 
-*Table 6.2 AI integration evaluation (T5)*
+*Table 6.2 AI integration evaluation (T5), Groq `qwen/qwen3.8-27b`, 86 calls*
 
 | Measure | Target | Result | Met? |
 |---|---|---|---|
-| Category macro F1 (≥ 60 labeled synthetic anecdotes) | ≥ 0.75 | TODO | |
-| Severity macro F1 | report | TODO | |
-| Flag precision (10 simulated timelines) | ≥ 0.80 | TODO | |
-| Flag recall | ≥ 0.80 | TODO | |
-| Mean / 95th-percentile latency per classification | report | TODO | |
-| Share of calls served by the fallback / failed | report | TODO (from `ai_analyses`) | |
-| Same test set on a small local model | comparison | TODO | |
+| Category macro F1 (64 labeled synthetic anecdotes) | ≥ 0.75 | 0.98 (63 of 64 correct) | Yes |
+| Severity macro F1 / accuracy | report | 0.88 / 0.88 (all 5 *high* cases found) | — |
+| Flag precision (10 simulated timelines) | ≥ 0.80 | 1.00 (TP 5, FP 0) | Yes |
+| Flag recall | ≥ 0.80 | 1.00 (FN 0) | Yes |
+| Mean / 95th-percentile latency per classification | report | 1.29 s / 2.25 s | — |
+| Share of calls served by the fallback / failed | report | 0 / 0 of 86 | — |
+| Same test set on a small local model | comparison | Not run (planned with Ollama) | — |
+
+**Interpretation and limitations.** The only category error is an ambiguous case: a student missing class for a quiz bee was labeled *other* and classified as *attendance_tardiness*. Severity errors lean toward *medium* for incidents labeled *low*, so the model errs on the cautious side. The results are likely optimistic, for four reasons:
+- The labels were written from the same category definitions the model is given.
+- The synthetic texts are clearer than real notes.
+- The timelines are deliberately unambiguous.
+- It was a single run on a single model.
+
+A guidance counselor should re-label a sample, and the evaluation should be repeated with consented, anonymized real anecdotes before the model's accuracy is relied on. The evaluation also showed that the count rule includes *positive_behavior*, so three commendations in 30 days would raise a flag. This should be excluded or treated as recognition.
 
 ## User Acceptance Testing
 
@@ -639,8 +647,8 @@ Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, de
 |---|---|---|
 | 1. Enforce three roles on the server | Role and ownership checks on every endpoint, with `403` tests per role | Achieved |
 | 2. SF1 import, SF2 export, roll call in ≤ 5 taps online or offline | SF1 and SF2 done; roll call is one tap to open and one to save when all are present; **online only** | Partly achieved |
-| 3. Classification macro F1 ≥ 0.75 on ≥ 60 anecdotes | TODO (M5 evaluation) | Pending |
-| 4. Flag precision and recall ≥ 0.80 | TODO (M5 evaluation) | Pending |
+| 3. Classification macro F1 ≥ 0.75 on ≥ 60 anecdotes | Macro F1 0.98 on 64 synthetic anecdotes (Table 6.2; limitations noted) | Achieved |
+| 4. Flag precision and recall ≥ 0.80 | Precision 1.00, recall 1.00 on 10 simulated timelines (Table 6.2) | Achieved |
 | 5. SUS ≥ 68 and ISO/IEC 25010 mean ≥ 3.40 with ≥ 5 users | TODO (UAT) | Pending |
 
 ## Conclusions

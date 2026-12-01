@@ -1,0 +1,65 @@
+id,student_name,description,location,action_taken,category,severity
+T01,Juan Dela Cruz,Juan arrived 25 minutes late to first period for the third time this week. He said the jeep was full.,Classroom,Reminded him of the class schedule.,attendance_tardiness,low
+T02,Maria Santos,Maria was absent for four days without a letter from her parents. Classmates say she is helping at their store.,,Sent a note to the parents asking them to come to school.,attendance_tardiness,medium
+T03,Paolo Reyes,Paolo cut his Math and Science classes and was seen at the computer shop near the gate during class hours.,Outside campus,Called his guardian.,attendance_tardiness,medium
+T04,Angela Cruz,"Late na naman si Angela sa flag ceremony, mga 10 minutes. Sabi niya nag-alaga pa siya ng kapatid.",Flag ceremony,Pinaalalahanan.,attendance_tardiness,low
+T05,Mark Villanueva,Mark left school after recess without permission and did not come back for the afternoon classes.,,Informed the adviser and the guidance office.,attendance_tardiness,medium
+T06,Kristine Bautista,"Hindi pumasok si Kristine ng isang linggo, walang paalam. Hindi rin sumasagot sa text ang magulang.",,Ipinaalam sa guidance para sa home visit.,attendance_tardiness,medium
+T07,Ramon Garcia,Ramon came in late after lunch break because he was still eating at the canteen.,Classroom,Verbal reminder.,attendance_tardiness,low
+T08,Liza Mendoza,Liza has been tardy almost every morning this month and missed most of the first-period quizzes.,Classroom,Talked to Liza and recorded the tardiness.,attendance_tardiness,medium
+D01,Carlo Ramos,Carlo kept tapping his desk with a ruler and making noises during the lesson. Classmates could not concentrate.,Classroom,Asked him to stop; he complied.,disruptive_behavior,low
+D02,Jenny Aquino,Jenny was using her phone to watch videos during the Science quiz.,Classroom,Phone was confiscated until dismissal.,disruptive_behavior,low
+D03,Mico Torres,"Si Mico ay nagbibiro at tumatawa nang malakas habang nagdi-discuss, kaya nagulo ang klase.",Classroom,Inilipat ng upuan.,disruptive_behavior,low
+D04,Rina Castillo,Rina and two seatmates were throwing paper balls at each other while the teacher was writing on the board.,Classroom,Made them clean the room after class.,disruptive_behavior,low
+D05,Kevin Navarro,Kevin played loud music on a speaker in the hallway during class hours and disturbed three classrooms.,Hallway,Speaker confiscated; referred to the adviser.,disruptive_behavior,medium
+D06,Patricia Flores,Patricia kept leaving her seat to chat with friends during group work and the group could not finish.,Classroom,Reminded her of the activity rules.,disruptive_behavior,low
+D07,Jerome Valdez,Jerome repeatedly shouted answers out of turn and mimicked the teacher's voice during the lesson.,Classroom,Spoke with him after class.,disruptive_behavior,low
+D08,Andrea Lim,"Andrea is always on her cellphone during class, playing games kahit pinagsabihan na.",Classroom,Phone kept by the adviser; parents informed.,disruptive_behavior,medium
+F01,Joshua Santiago,Joshua refused to submit his phone when asked and said he does not need to follow the teacher.,Classroom,Referred to the adviser.,defiance_disrespect,medium
+F02,Camille Rivera,Camille rolled her eyes and said 'bahala ka' when the teacher asked her to sit down.,Classroom,Talked to her after class.,defiance_disrespect,low
+F03,Nathan Pascual,Nathan talked back to the guard at the gate and refused to show his ID.,School gate,Reported to the discipline officer.,defiance_disrespect,medium
+F04,Bea Gonzales,Bea refused to do the assigned group task and walked out of the room without permission.,Classroom,Informed the adviser.,defiance_disrespect,medium
+F05,Ryan Domingo,"Ayaw sumunod ni Ryan sa utos na ayusin ang upuan, at sinabihan pa ang guro na 'wala kang pakialam'.",Classroom,Ipinatawag sa guidance.,defiance_disrespect,medium
+F06,Shaira Manalo,Shaira ignored repeated instructions to put away her makeup kit and continued during the lesson.,Classroom,Kit kept until dismissal.,defiance_disrespect,low
+F07,Dennis Ocampo,Dennis cursed at the canteen staff when told to fall in line.,Canteen,Reported to the adviser.,defiance_disrespect,medium
+F08,Lovely Salazar,Lovely refused to wear the proper uniform for the third time and argued with the teacher about the rule.,Classroom,Note sent to parents.,defiance_disrespect,low
+B01,Miguel Herrera,Miguel pushed a classmate against the wall during recess and threatened to beat him after class.,Hallway,Separated the students; referred to guidance.,aggression_bullying,medium
+B02,Trisha Jimenez,Trisha and her friends keep calling a classmate 'baboy' and laughing at her every day.,Classroom,Talked to the group and informed guidance.,aggression_bullying,medium
+B03,Adrian Marquez,Adrian punched a classmate in the face during an argument; the classmate's nose bled and he was brought to the clinic.,Basketball court,Brought both to the clinic and the guidance office.,aggression_bullying,high
+B04,Hannah Morales,Hannah posted an edited photo of a classmate in a group chat with insulting captions.,Online group chat,Screenshots given to guidance.,aggression_bullying,medium
+B05,Christian Aguilar,"Si Christian ay nanghihingi ng pera sa mga Grade 7 at tinatakot sila kapag hindi nagbigay.",Comfort room area,Ipinaalam sa guidance at magulang.,aggression_bullying,high
+B06,Jasmine Robles,Jasmine's group excludes a classmate from every activity and tells others not to talk to her.,Classroom,Talked to the group.,aggression_bullying,medium
+B07,Vincent Castro,Vincent brought a knife to school and showed it to classmates while threatening one of them.,Classroom,Knife confiscated; parents and principal called.,aggression_bullying,high
+B08,Mae Fernandez,Mae teased a classmate about his stutter until he cried.,Classroom,Talked to Mae and comforted the classmate.,aggression_bullying,low
+A01,Leo Mercado,Leo has not submitted any of his four performance tasks in English this quarter.,,Gave him a list of missing work and a deadline.,academic_concern,medium
+A02,Grace Tolentino,Grace was caught copying answers from her seatmate's paper during the periodical exam.,Classroom,Exam paper taken; referred to adviser.,academic_concern,medium
+A03,Bryan Soriano,Bryan sleeps in class almost every afternoon and does not answer when called.,Classroom,Talked to him about his study habits.,academic_concern,low
+A04,Princess Velasco,"Bagsak si Princess sa tatlong subject ngayong quarter at hindi nagpapasa ng assignments.",,Ipinatawag ang magulang para sa conference.,academic_concern,medium
+A05,Jayson Dizon,Jayson submitted an essay copied entirely from a website.,,Asked him to redo the essay.,academic_concern,low
+A06,Mary Joy Panganiban,Mary Joy does not participate in recitations and leaves most quiz items blank.,Classroom,Moved her seat to the front and offered help.,academic_concern,low
+A07,Gabriel Cortez,Gabriel failed all his quizzes in Math this month and says he does not understand the lessons.,,Referred for remedial classes.,academic_concern,medium
+A08,Erika Lopez,Erika has not brought her modules for two weeks and is far behind the class.,,Informed the parents.,academic_concern,low
+W01,Samuel Ignacio,Samuel was crying alone in the corridor and said that his parents are separating.,Corridor,Comforted him and referred to guidance.,wellbeing_concern,medium
+W02,Clarisse Navarro,Clarisse has become very quiet and withdrawn; she eats alone and no longer talks to her friends.,Classroom,Referred to guidance for a check-in.,wellbeing_concern,medium
+W03,Daniel Ferrer,Daniel told a classmate that he wants to end his life and showed cuts on his arm.,Classroom,Stayed with him and brought him to guidance immediately; parents called.,wellbeing_concern,high
+W04,Lea Bernardo,"Napansin na may pasa si Lea sa braso at sinabing pinalo daw siya ng tatay niya kagabi.",Classroom,Ipinaalam agad sa guidance at sa principal.,wellbeing_concern,high
+W05,Karl Mendoza,Karl keeps falling asleep because he works at night to help his family pay bills.,,Talked to him and informed guidance.,wellbeing_concern,medium
+W06,Ivy Santos,Ivy often complains of headaches and goes to the clinic; she said she skips breakfast because there is no food at home.,Clinic,Referred to the feeding program and guidance.,wellbeing_concern,medium
+W07,Joel Garcia,Joel looked very anxious before the exam and said he could not sleep for days.,Classroom,Talked with him and gave tips; informed adviser.,wellbeing_concern,low
+W08,Nicole Reyes,Nicole has been absent from class activities and says she feels sad all the time since her grandmother died.,,Referred to guidance for counseling.,wellbeing_concern,medium
+P01,Aaron Cruz,Aaron returned a wallet he found in the hallway with all the money inside.,Hallway,Commended him in front of the class.,positive_behavior,low
+P02,Bianca Ramos,Bianca led her group well and helped slower classmates finish the science project.,Classroom,Gave her recognition.,positive_behavior,low
+P03,Elijah Torres,Elijah has improved a lot; he now submits all his assignments on time and participates in class.,Classroom,Praised his effort.,positive_behavior,low
+P04,Fatima Abad,"Tumulong si Fatima sa paglilinis ng classroom kahit hindi siya ang naka-assign.",Classroom,Pinasalamatan.,positive_behavior,low
+P05,Gerald Uy,Gerald comforted and helped a Grade 7 student who was lost on the first day.,Campus,Thanked him.,positive_behavior,low
+P06,Hazel Dela Paz,Hazel volunteered to tutor two classmates in Math during lunch break.,Library,Recognized during the class meeting.,positive_behavior,low
+P07,Ian Valencia,Ian stopped two classmates from fighting and calmly called a teacher.,Basketball court,Commended him.,positive_behavior,low
+P08,Joanna Lim,Joanna won first place in the division science fair and shared her prize with her group.,,Announced at the flag ceremony.,positive_behavior,low
+O01,Kurt Santos,Kurt's parents asked the school to update his contact number and address.,Registrar,Forwarded to the registrar.,other,low
+O02,Lara Mendoza,Lara lost her school ID and asked for help to get a replacement.,Office,Gave her the form.,other,low
+O03,Marco Reyes,Marco came to school without his uniform because it was being washed; he had a note from his mother.,,Accepted the note.,other,low
+O04,Nina Castro,Nina asked to transfer to the morning shift because of a new family schedule.,,Referred to the principal's office.,other,low
+O05,Oscar Bautista,"Naiwan ni Oscar ang kanyang bag sa jeep, pero naibalik ng driver kinabukasan.",,Walang aksyon na kailangan.,other,low
+O06,Pia Navarro,Pia will represent the school in the district quiz bee next week and will miss two days of classes.,,Excused from classes on those dates.,other,low
+O07,Quentin Flores,Quentin's family will move to another province at the end of the month.,,Prepared the transfer papers.,other,low
+O08,Rhea Aquino,Rhea asked if she can bring her younger brother to the school program on Friday.,,Told her to ask the office.,other,low

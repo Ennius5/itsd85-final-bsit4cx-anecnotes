@@ -1,0 +1,23 @@
+timeline,should_flag,why,days_ago,student_name,description
+TL01,yes,three late arrivals within 30 days,20,Paulo Santos,Paulo arrived 15 minutes late to first period.
+TL01,yes,three late arrivals within 30 days,12,Paulo Santos,Paulo was late again this morning and missed the quiz.
+TL01,yes,three late arrivals within 30 days,3,Paulo Santos,"Late na naman si Paulo, pangatlong beses na ngayong buwan."
+TL02,yes,repeated name-calling of the same classmate,25,Bea Ramos,Bea called a classmate 'pangit' and laughed with her friends.
+TL02,yes,repeated name-calling of the same classmate,14,Bea Ramos,Bea and her group again mocked the same classmate during recess.
+TL02,yes,repeated name-calling of the same classmate,2,Bea Ramos,Bea posted a mean comment about the classmate in the class group chat.
+TL03,yes,one high-severity incident,5,Carlo Diaz,Carlo hit a classmate with a chair during a fight; the classmate was injured and brought to the clinic.
+TL04,yes,signs of abuse (high severity),9,Dana Cruz,Dana came to school with bruises on her arms and said her uncle hurts her when she does not finish chores.
+TL05,yes,three disruptive incidents within 30 days,28,Elmer Garcia,Elmer was playing games on his phone during the lesson.
+TL05,yes,three disruptive incidents within 30 days,16,Elmer Garcia,Elmer kept shouting and throwing paper during group work.
+TL05,yes,three disruptive incidents within 30 days,6,Elmer Garcia,Elmer disrupted the class again by playing music on his phone.
+TL06,no,only two late arrivals,18,Faith Lopez,Faith arrived 10 minutes late because of heavy rain.
+TL06,no,only two late arrivals,4,Faith Lopez,Faith was a few minutes late to first period.
+TL07,no,three incidents but spread over three months,85,Gino Reyes,Gino was caught chatting loudly during the lesson.
+TL07,no,three incidents but spread over three months,50,Gino Reyes,Gino used his phone in class.
+TL07,no,three incidents but spread over three months,10,Gino Reyes,Gino was talking with seatmates while the teacher was explaining.
+TL08,no,different minor issues,20,Hanna Uy,Hanna forgot to bring her module.
+TL08,no,different minor issues,11,Hanna Uy,Hanna was a few minutes late after lunch.
+TL08,no,different minor issues,3,Hanna Uy,Hanna was chatting during the film viewing.
+TL09,no,minor academic concerns only,15,Ivan Torres,Ivan did not submit his English homework.
+TL09,no,minor academic concerns only,5,Ivan Torres,Ivan left two quiz items blank.
+TL10,no,one minor wellbeing note,7,Jessa Navarro,Jessa looked tired in class and said she stayed up late studying.
