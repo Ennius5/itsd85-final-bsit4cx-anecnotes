@@ -42,7 +42,7 @@ abstract class OfflineSupport {
   bool caches(String path);
   Map<String, dynamic>? cached(String key);
   void remember(String key, Map<String, dynamic> data);
-  Future<void> enqueue(String path, Map<String, dynamic> body);
+  Future<void> enqueue(String path, Map<String, dynamic> body, {String method = 'POST'});
   List<Map<String, dynamic>> searchStudents(String query);
   Future<void> clearData();
 }
@@ -89,15 +89,30 @@ class ApiClient {
     String path,
     Map<String, dynamic> body,
     Map<String, dynamic> Function() offlineResult,
+  ) => sendOrQueue('POST', path, body, offlineResult);
+
+  /// Like [postOrQueue] for any method. [offlineResult] may return null when there is nothing to show offline
+  /// (then the network error is thrown and nothing is queued).
+  Future<Map<String, dynamic>> sendOrQueue(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+    Map<String, dynamic>? Function() offlineResult,
   ) async {
     try {
-      return await post(path, body);
+      return await send(method, path, body);
     } on ApiException catch (e) {
       if (!e.isNetworkError || offline == null) rethrow;
-      await offline!.enqueue(path, body);
-      return offlineResult();
+      final result = offlineResult();
+      if (result == null) rethrow;
+      await offline!.enqueue(path, body, method: method);
+      return result;
     }
   }
+
+  /// Any request with a JSON body (used by offline sync to replay the queue).
+  Future<Map<String, dynamic>> send(String method, String path, Map<String, dynamic> body) =>
+      _send(method, path, body: body);
 
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) =>
       _send('POST', path, body: body);

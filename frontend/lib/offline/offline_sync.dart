@@ -56,7 +56,9 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
   static const _kOutbox = 'anecnotes_outbox';
   static const _kLastSync = 'anecnotes_last_sync';
   static const _maxCached = 150;
-  static final _cacheable = RegExp(r'^/(auth/me|sections(/\d+)?|attendance-sessions|students(/\d+)?|anecdotes)$');
+  static final _cacheable = RegExp(
+    r'^/(auth/me|sections(/\d+)?|attendance-sessions|students(/\d+)?|anecdotes(/[0-9a-f-]{36})?)$',
+  );
 
   final _cache = <String, Map<String, dynamic>>{};
   final _outbox = <Map<String, dynamic>>[];
@@ -173,8 +175,13 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
   // ---------------------------------------------------------------- outbox
 
   @override
-  Future<void> enqueue(String path, Map<String, dynamic> body) async {
-    _outbox.add({'path': path, 'body': body, 'queued_at': DateTime.now().toUtc().toIso8601String()});
+  Future<void> enqueue(String path, Map<String, dynamic> body, {String method = 'POST'}) async {
+    _outbox.add({
+      'method': method,
+      'path': path,
+      'body': body,
+      'queued_at': DateTime.now().toUtc().toIso8601String(),
+    });
     await store.write(_kOutbox, jsonEncode(_outbox));
     notifyListeners();
   }
@@ -191,10 +198,10 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
         final body = Map<String, dynamic>.of(item['body'] as Map<String, dynamic>);
         if (path == '/attendance-sessions') body['device_sent_at'] = DateTime.now().toUtc().toIso8601String();
         try {
-          await api.post(path, body);
+          await api.send(item['method'] as String? ?? 'POST', path, body);
         } on ApiException catch (e) {
           if (e.isNetworkError) break;
-          failures.add('${path == '/anecdotes' ? 'Anecdote' : 'Roll call'} from ${item['queued_at']}: ${e.message}');
+          failures.add('${_describe(path)} from ${item['queued_at']}: ${e.message}');
         }
         _outbox.removeAt(0);
         await store.write(_kOutbox, jsonEncode(_outbox));
@@ -223,6 +230,13 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     }
     return null;
   }
+
+  static String _describe(String path) => switch (path) {
+    '/anecdotes' => 'New anecdote',
+    '/attendance-sessions' => 'Roll call',
+    _ when path.endsWith('/resolve') => 'Resolving an anecdote',
+    _ => 'Anecdote edit',
+  };
 
   void clearFailures() {
     failures.clear();

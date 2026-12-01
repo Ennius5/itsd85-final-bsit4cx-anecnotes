@@ -61,14 +61,35 @@ class AnecdoteRepository {
     return Anecdote.fromJson(j['data'] as Map<String, dynamic>);
   }
 
-  Future<Anecdote> update(String id, Map<String, dynamic> changes) async =>
-      Anecdote.fromJson((await _api.patch('/anecdotes/$id', changes))['data'] as Map<String, dynamic>);
+  /// Offline on Android: queued, and the saved copy of the anecdote is updated so it shows the change.
+  Future<Anecdote> update(String id, Map<String, dynamic> changes) async => Anecdote.fromJson(
+    (await _api.sendOrQueue('PATCH', '/anecdotes/$id', changes, () => _changedOffline(id, changes)))['data']
+        as Map<String, dynamic>,
+  );
 
   Future<void> delete(String id) => _api.delete('/anecdotes/$id');
 
-  Future<Anecdote> resolve(String id, String note) async => Anecdote.fromJson(
-        (await _api.post('/anecdotes/$id/resolve', {'resolution_note': note}))['data'] as Map<String, dynamic>,
-      );
+  Future<Anecdote> resolve(String id, String note) async {
+    final body = {'resolution_note': note};
+    final j = await _api.sendOrQueue('POST', '/anecdotes/$id/resolve', body, () {
+      return _changedOffline(id, {
+        'status': 'resolved',
+        'resolution_note': note,
+        'resolved_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+    return Anecdote.fromJson(j['data'] as Map<String, dynamic>);
+  }
+
+  /// The saved copy of anecdote [id] with [changes] applied, also saved back; null if it was never opened online.
+  Map<String, dynamic>? _changedOffline(String id, Map<String, dynamic> changes) {
+    final offline = _api.offline;
+    final saved = offline?.cached('/anecdotes/$id')?['data'] as Map<String, dynamic>?;
+    if (offline == null || saved == null) return null;
+    final result = {'data': {...saved, ...changes}};
+    offline.remember('/anecdotes/$id', result);
+    return result;
+  }
 
   Future<List<Student>> searchStudents(String query) async {
     try {

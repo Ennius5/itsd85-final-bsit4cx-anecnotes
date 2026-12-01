@@ -48,7 +48,8 @@ If you have signed in on the phone before, you can keep working without a connec
 - **New anecdotes** and **roll calls** are saved on the phone ("Saved on this phone. It will sync when you are online.").
 - They are sent automatically when the connection returns, or when you tap **Sync now** on the bar.
 - The 15-minute correction window still runs by the phone's clock.
-- Editing or resolving an anecdote, SF2 export and admin tasks need a connection.
+- **Editing**, **correcting the category** and **resolving** an anecdote also work offline, for anecdotes you opened while online; they sync like new records. If someone changed the same anecdote in the meantime, the last change to reach the server wins (both are kept in the audit log).
+- SF2 export and admin tasks need a connection. SF1 import is only on the web app. Before an SF2 export, the app warns you if records on this phone have not synced yet.
 - If the server refuses a synced record (for example, the correction window had closed), a ⚠ appears on the bar; tap it to see what was not saved.
 - Signing out deletes everything stored on the phone. If records are still waiting, you are asked first.
 

@@ -19,6 +19,7 @@ Future<(ApiClient, OfflineSync)> offlineClient(FakeServer server) async {
 }
 
 void main() {
+  editTests();
   exportTests();
   test('normalizes typed server addresses', () {
     expect(OfflineSync.normalizeServer('abc.trycloudflare.com').toString(), 'https://abc.trycloudflare.com/api/v1');
@@ -148,5 +149,41 @@ void exportTests() {
     await tester.pumpAndSettle();
     expect(find.text('Import SF1 class list'), findsNothing);
     expect(find.text('Audit log'), findsOneWidget);
+  });
+}
+
+void editTests() {
+  test('queues edits and resolving of an anecdote opened online, and replays them in order', () async {
+    const id = '9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b';
+    final server = FakeServer()..anecdotes.add(FakeServer.anecdote(id: id));
+    final (api, sync) = await offlineClient(server);
+    final repo = AnecdoteRepository(api);
+    await repo.get(id); // opened while online: saved on the phone
+
+    server.offline = true;
+    final edited = await repo.update(id, {'category_override': 'bullying', 'severity_override': 'high'});
+    expect(edited.categoryOverride, 'bullying');
+    final resolved = await repo.resolve(id, 'Talked with both students.');
+    expect(resolved.isOpen, isFalse);
+    expect((await repo.get(id)).isOpen, isFalse); // reopened offline: shows the change
+    expect(sync.pending, 2);
+
+    server.offline = false;
+    await sync.syncNow();
+    final sent = server.requests.where((r) => r.method != 'GET').map((r) => '${r.method} ${r.url.path}').toList();
+    expect(sent, ['PATCH /api/v1/anecdotes/$id', 'POST /api/v1/anecdotes/$id/resolve']);
+    expect(sync.pending, 0);
+  });
+
+  test('cannot edit offline an anecdote never opened on this phone', () async {
+    final server = FakeServer();
+    final (api, sync) = await offlineClient(server);
+    server.offline = true;
+
+    await expectLater(
+      AnecdoteRepository(api).update('9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b', {'description': 'x'}),
+      throwsA(isA<ApiException>()),
+    );
+    expect(sync.pending, 0);
   });
 }
