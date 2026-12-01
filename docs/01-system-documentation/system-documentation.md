@@ -50,7 +50,8 @@ Teachers at Valencia National High School keep anecdotal records and attendance 
 5. Figure 4.4 Sequence diagram: sign in
 6. Figure 4.5 AI integration data flow
 7. Figure 4.6 Wireframes
-8. Figure 7.1 CI/CD pipeline
+8. Figure 4.7 Final screens
+9. Figure 7.1 CI/CD pipeline
 
 ## List of Tables {.unnumbered}
 
@@ -401,7 +402,19 @@ The client has a bottom navigation bar with **Sections**, **Anecdotes** and, for
 
 <!-- include: design/wireframes.md -->
 
-**Wireframes versus final screens. TODO (M5):** for each wireframe, place the matching screenshot from the deployed system (sample data only) beside it and note any change, for example: roll call marks are cycled by tapping a seat; the AI result appears as a labeled card on the anecdote; flags are grouped in *To review*, *Confirmed* and *Dismissed* tabs.
+**Wireframes versus final screens.** Figure 4.7 shows the final screens (Android app, sample data) that correspond to the wireframes above; the SF1 import (wireframe 08) is web-only and not shown.
+
+| Wireframe | Final screen | Change from the wireframe |
+|---|---|---|
+| 01 Sign in | <img src="../screenshots/01-sign-in.png" width="110"> | As designed; added the connection bar with the server address (Android). |
+| 02 Teacher home | <img src="../screenshots/03-home.png" width="110"> | Bottom bar with Sections, Anecdotes and (guidance, admin) Flags; tools moved to the account menu. |
+| 03 Roll call | <img src="../screenshots/08-roll-call.png" width="110"> | Seat plan with tap-to-cycle marks, counts per status, periods (whole day, morning, afternoon) and the correction-window notice. |
+| 04 New anecdote | <img src="../screenshots/04-anecdote-form.png" width="110"> | Location chips added for speed; student search by name or LRN. |
+| 05 Anecdote detail | <img src="../screenshots/05-anecdote-ai.png" width="110"> | AI result shown as a labeled card (category, severity, confidence) with Change category. |
+| 06 Guidance flags | <img src="../screenshots/14-flag-list.png" width="110"> | Flags grouped in To review, Confirmed and Dismissed tabs. |
+| 07 Flag detail | <img src="../screenshots/15-flag-detail.png" width="110"> | AI summary with numbered sources per sentence; Confirm and Dismiss with a note. |
+
+*Figure 4.7 Final screens corresponding to the wireframes*
 
 ## Security Design
 

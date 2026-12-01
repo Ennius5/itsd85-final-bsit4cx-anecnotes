@@ -305,6 +305,26 @@ flag per streak, updating it as the streak grows. A statistics endpoint aggregat
 categories and flags per section and month; the client draws them as pie, bar or line charts with a
 colorblind-checked palette, with a table view for exact figures.
 
+\textbf{User interface.} Fig.~\ref{fig:screens} shows the Android client with sample data: a roll call on the
+seat plan, where a tap cycles a learner's mark; an anecdote with its labeled AI suggestion; a flag with the AI summary
+whose sentences cite their source anecdotes; the statistics screen; and the conflict screen after an offline edit.
+
+\begin{figure*}[t]
+\centering
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{ccccc}
+\includegraphics[width=0.18\textwidth]{../screenshots/08-roll-call.png} &
+\includegraphics[width=0.18\textwidth]{../screenshots/05-anecdote-ai.png} &
+\includegraphics[width=0.18\textwidth]{../screenshots/15-flag-detail.png} &
+\includegraphics[width=0.18\textwidth]{../screenshots/11-statistics-pie.png} &
+\includegraphics[width=0.18\textwidth]{../screenshots/22-conflict.png} \\
+\scriptsize (a) Roll call & \scriptsize (b) AI suggestion & \scriptsize (c) Flag and AI summary &
+\scriptsize (d) Statistics & \scriptsize (e) Sync conflict \\
+\end{tabular}
+\caption{Android client screens (sample data).}
+\label{fig:screens}
+\end{figure*}
+
 \textbf{Process.} The project was developed alone over eight weeks in milestone order (proposal, design, core
 features, integration and deployment, evaluation), with every change on a short-lived branch, a pull request linked
 to an issue on a project board, and the two required checks. Requirements changes were reflected in the OpenAPI
