@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../api/api_client.dart';
+
+/// Small key-value storage. On Android it is encrypted with the Keystore.
+abstract class LocalStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class SecureLocalStore implements LocalStore {
+  final _storage = const FlutterSecureStorage();
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+  @override
+  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+class MemoryLocalStore implements LocalStore {
+  final values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+/// Offline mode for the Android app (MVP):
+/// - remembers the server address, which changes whenever the temporary tunnel URL changes;
+/// - keeps the last answer of the reads a teacher needs (sections, class lists, roll calls, own profile) and serves
+///   it when the server cannot be reached;
+/// - queues new anecdotes and roll calls made offline and sends them later. Both carry an id made on the phone, so
+///   sending one twice never creates a duplicate.
+/// Everything is wiped on sign-out except the server address.
+class OfflineSync extends ChangeNotifier implements OfflineSupport {
+  OfflineSync(this.api, this.store, {this.autoSync = true});
+
+  final ApiClient api;
+  final LocalStore store;
+
+  /// Retry the queue every minute. Off in tests, which must not leave timers running.
+  final bool autoSync;
+
+  static const _kServer = 'anecnotes_server';
+  static const _kCache = 'anecnotes_cache';
+  static const _kOutbox = 'anecnotes_outbox';
+  static const _kLastSync = 'anecnotes_last_sync';
+  static const _maxCached = 150;
+  static final _cacheable = RegExp(r'^/(auth/me|sections(/\d+)?|attendance-sessions|students(/\d+)?|anecdotes)$');
+
+  final _cache = <String, Map<String, dynamic>>{};
+  final _outbox = <Map<String, dynamic>>[];
+
+  /// Queued items the server refused (for example a roll call after the correction window), with its reason.
+  final failures = <String>[];
+  DateTime? lastSync;
+  bool syncing = false;
+  Timer? _timer;
+
+  bool get online => api.online.value;
+  int get pending => _outbox.length;
+
+  /// Loads the saved state and attaches to [api]. Call once at app start, before restoring the session.
+  Future<void> load() async {
+    final server = await _read(_kServer);
+    if (server != null) api.baseUri = Uri.parse(server);
+    final cache = await _read(_kCache);
+    if (cache != null) {
+      (jsonDecode(cache) as Map<String, dynamic>).forEach((k, v) => _cache[k] = v as Map<String, dynamic>);
+    }
+    final outbox = await _read(_kOutbox);
+    if (outbox != null) _outbox.addAll((jsonDecode(outbox) as List).cast<Map<String, dynamic>>());
+    final last = await _read(_kLastSync);
+    if (last != null) lastSync = DateTime.tryParse(last);
+
+    api.offline = this;
+    api.online.addListener(_onlineChanged);
+    if (autoSync) _timer = Timer.periodic(const Duration(minutes: 1), (_) => pending > 0 ? syncNow() : null);
+  }
+
+  void _onlineChanged() {
+    notifyListeners();
+    if (online && pending > 0 && !syncing) syncNow();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    api.online.removeListener(_onlineChanged);
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------- server address
+
+  /// Accepts "abc.trycloudflare.com", "http://192.168.1.5:8088", or a full ".../api/v1" URL.
+  static Uri normalizeServer(String input) {
+    var text = input.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!text.contains('://')) text = 'https://$text';
+    if (text.endsWith('/api')) text = '$text/v1';
+    if (!text.endsWith('/api/v1')) text = '$text/api/v1';
+    final uri = Uri.parse(text);
+    if (uri.host.isEmpty) throw const FormatException('Enter a server address, e.g. abc.trycloudflare.com');
+    return uri;
+  }
+
+  /// The address without "/api/v1", for display.
+  String get serverLabel => api.baseUri.toString().replaceFirst(RegExp(r'/api/v1$'), '');
+
+  /// Checks that [base] answers `/api/health`. Returns null when it does, or the problem.
+  Future<String?> testServer(Uri base) async {
+    final root = Uri.parse(base.toString().replaceFirst(RegExp(r'/v1$'), ''));
+    try {
+      final j = await ApiClient(httpClient: api.httpClient, baseUri: root).get('/health');
+      return j['status'] == 'ok' ? null : 'The server answered, but reports a problem (${j['status']}).';
+    } on ApiException catch (e) {
+      return e.isNetworkError ? 'No Anecnotes server at that address.' : e.message;
+    }
+  }
+
+  Future<void> setServer(Uri base) async {
+    api.baseUri = base;
+    await store.write(_kServer, base.toString());
+    notifyListeners();
+    if (pending > 0) syncNow();
+  }
+
+  // ---------------------------------------------------------------- read cache (OfflineSupport)
+
+  @override
+  bool caches(String path) => !kIsWeb && _cacheable.hasMatch(path);
+
+  @override
+  Map<String, dynamic>? cached(String key) => _cache[key];
+
+  @override
+  void remember(String key, Map<String, dynamic> data) {
+    _cache.remove(key);
+    _cache[key] = data; // most recent last
+    while (_cache.length > _maxCached) {
+      _cache.remove(_cache.keys.first);
+    }
+    store.write(_kCache, jsonEncode(_cache));
+  }
+
+  /// Students from the class lists seen while online, for the student picker when offline.
+  @override
+  List<Map<String, dynamic>> searchStudents(String query) {
+    final q = query.trim().toLowerCase();
+    final found = <int, Map<String, dynamic>>{};
+    for (final entry in _cache.entries.where((e) => RegExp(r'^/sections/\d+$').hasMatch(e.key))) {
+      final section = entry.value['data'] as Map<String, dynamic>?;
+      for (final e in (section?['enrollments'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+        final s = e['student'] as Map<String, dynamic>;
+        final name = '${s['last_name']}, ${s['first_name']}'.toLowerCase();
+        if (e['status'] == 'active' && (q.isEmpty || name.contains(q) || '${s['lrn']}'.contains(q))) {
+          found[s['id'] as int] = {...s, 'section': section?['label']};
+        }
+      }
+    }
+    return found.values.take(20).toList();
+  }
+
+  // ---------------------------------------------------------------- outbox
+
+  @override
+  Future<void> enqueue(String path, Map<String, dynamic> body) async {
+    _outbox.add({'path': path, 'body': body, 'queued_at': DateTime.now().toUtc().toIso8601String()});
+    await store.write(_kOutbox, jsonEncode(_outbox));
+    notifyListeners();
+  }
+
+  /// Sends the queue in order. Stops at the first network error; a refused item is dropped and listed in [failures].
+  Future<void> syncNow() async {
+    if (syncing) return;
+    syncing = true;
+    notifyListeners();
+    try {
+      while (_outbox.isNotEmpty) {
+        final item = _outbox.first;
+        final path = item['path'] as String;
+        final body = Map<String, dynamic>.of(item['body'] as Map<String, dynamic>);
+        if (path == '/attendance-sessions') body['device_sent_at'] = DateTime.now().toUtc().toIso8601String();
+        try {
+          await api.post(path, body);
+        } on ApiException catch (e) {
+          if (e.isNetworkError) break;
+          failures.add('${path == '/anecdotes' ? 'Anecdote' : 'Roll call'} from ${item['queued_at']}: ${e.message}');
+        }
+        _outbox.removeAt(0);
+        await store.write(_kOutbox, jsonEncode(_outbox));
+      }
+      if (_outbox.isEmpty) {
+        lastSync = DateTime.now();
+        await store.write(_kLastSync, lastSync!.toIso8601String());
+      }
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+  }
+
+  void clearFailures() {
+    failures.clear();
+    notifyListeners();
+  }
+
+  /// On sign-out: forget cached records and unsent items (they belong to the signed-in teacher).
+  @override
+  Future<void> clearData() async {
+    _cache.clear();
+    _outbox.clear();
+    failures.clear();
+    lastSync = null;
+    for (final k in [_kCache, _kOutbox, _kLastSync]) {
+      await store.delete(k);
+    }
+    notifyListeners();
+  }
+
+  Future<String?> _read(String key) async {
+    try {
+      return await store.read(key);
+    } catch (e) {
+      debugPrint('Could not read $key: $e');
+      return null;
+    }
+  }
+}

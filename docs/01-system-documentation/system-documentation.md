@@ -106,7 +106,7 @@ The general problem is that attendance and anecdotal records at Valencia Nationa
 **Limitations.**
 
 1. The system follows the SF1 and SF2 layouts used by Valencia National High School and has not been tested with other schools' variants of the forms.
-2. **The offline-first Android mode in the approved proposal was not delivered in v1.0.** The Android app works online only; the server-side groundwork (client-generated IDs, idempotent saves, device timestamps) is in place. See Section 7.6.
+2. **Offline mode on Android is partial (MVP).** New anecdotes and roll calls are queued on the phone and synced later, and the last-seen sections, class lists and roll calls are readable offline; editing, resolving, SF2 export and admin tasks still need a connection, there is no automatic Wi-Fi-only sync setting, and the cache is the last answer seen rather than a full local database. See Section 7.6.
 3. The demonstration uses free-tier hosted AI models with daily request limits, which can be rate-limited or retired without notice. Only synthetic data is ever sent to them. Real school use should run an open-weight model on the school's own server.
 4. Grouping anecdotes by similar wording (PostgreSQL `pg_trgm`) was designed but not implemented; flags use the AI category and severity only.
 5. The demonstration server is a laptop reached through a temporary Cloudflare quick-tunnel URL, because the project had no budget for a domain name.
@@ -621,8 +621,8 @@ Laravel's standard mail, cache, session and log variables are also present in `.
 
 ## Known Issues
 
-1. **Offline-first Android mode not delivered** (issue #11). The Android app needs a connection. Estimated at 3–5 days for the full design, or about 1–1.5 days for a partial version (offline queue for new anecdotes and roll calls, cached class lists, a manual "Sync now"). US-18 depends on it.
-2. **Temporary public URL** (issue #18). The quick-tunnel address changes when the tunnel restarts; a named tunnel needs a domain.
+1. **Offline mode is an MVP** (issue #11). Delivered: an encrypted outbox for new anecdotes and roll calls, a read cache of the last-seen sections, class lists and roll calls, offline sign-in with the last profile, automatic and manual ("Sync now") sync, and a connection bar with the unsynced count and last sync time (US-18 AC1, partly AC2). Not delivered: Wi-Fi-only sync setting, delta sync of server changes (US-18 AC3), offline edits and resolutions. Release APKs may block `http://` LAN addresses (Android cleartext policy); the public HTTPS address works.
+2. **Temporary public URL** (issue #18). The quick-tunnel address changes when the tunnel restarts; a named tunnel needs a domain. Mitigation: the Android app lets the user type the current server address on any screen (connection bar), and `tunnel-url.bat` on the server shows the current address.
 3. **Similar-wording grouping** (US-14 AC2, `pg_trgm`) not implemented.
 4. **Free AI models** can be retired or rate-limited without notice; the model list is configuration and must be watched.
 5. The demonstration server is a laptop; it must be running, with Docker Desktop and the self-hosted runner started, for the public URL and deployments to work.

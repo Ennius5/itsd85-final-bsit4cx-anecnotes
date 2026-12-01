@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:anecnotes/api/anecdote_repository.dart';
+import 'package:anecnotes/api/api_client.dart';
+import 'package:anecnotes/api/attendance_repository.dart';
+import 'package:anecnotes/auth/auth_controller.dart';
+import 'package:anecnotes/offline/offline_sync.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fakes.dart';
+
+/// An API client with offline mode, as on Android.
+Future<(ApiClient, OfflineSync)> offlineClient(FakeServer server) async {
+  final api = ApiClient(httpClient: server.client, baseUri: Uri.parse('http://test/api/v1'))..token = 'tok';
+  final sync = OfflineSync(api, server.localStore, autoSync: false);
+  await sync.load();
+  return (api, sync);
+}
+
+void main() {
+  test('normalizes typed server addresses', () {
+    expect(OfflineSync.normalizeServer('abc.trycloudflare.com').toString(), 'https://abc.trycloudflare.com/api/v1');
+    expect(OfflineSync.normalizeServer('http://192.168.1.5:8088/').toString(), 'http://192.168.1.5:8088/api/v1');
+    expect(OfflineSync.normalizeServer('https://x.test/api').toString(), 'https://x.test/api/v1');
+  });
+
+  test('queues an anecdote while offline and sends it once on sync', () async {
+    final server = FakeServer();
+    final (api, sync) = await offlineClient(server);
+    server.offline = true;
+
+    final a = await AnecdoteRepository(api).create(
+      studentId: 101,
+      occurredAt: DateTime(2026, 11, 30, 9),
+      description: 'Arrived late to first period.',
+    );
+    expect(a.isQueued, isTrue);
+    expect(sync.pending, 1);
+    expect(sync.online, isFalse);
+
+    server.offline = false;
+    await sync.syncNow();
+
+    final posts = server.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/anecdotes')).toList();
+    expect(posts, hasLength(1));
+    expect((jsonDecode(posts.single.body) as Map)['id'], a.id);
+    expect(sync.pending, 0);
+    expect(sync.lastSync, isNotNull);
+  });
+
+  test('a queued roll call is sent with the time it was actually sent', () async {
+    final server = FakeServer(adviser: true);
+    final (api, sync) = await offlineClient(server);
+    server.offline = true;
+
+    final saved = await AttendanceRepository(api).save(
+      sectionId: 5,
+      date: DateTime(2026, 11, 30),
+      period: 'am',
+      statuses: {1: 'absent'},
+    );
+    expect(saved.windowOpen, isTrue);
+    expect(sync.pending, 1);
+
+    server.offline = false;
+    await sync.syncNow();
+    final body = jsonDecode(server.requests.lastWhere((r) => r.url.path.endsWith('/attendance-sessions')).body) as Map;
+    expect(body['device_sent_at'], isNotNull);
+    expect(body['id'], saved.id);
+  });
+
+  test('serves the last answer, signs in and finds students while offline; sign-out wipes it', () async {
+    final server = FakeServer(adviser: true);
+    final (api, sync) = await offlineClient(server);
+    final tokens = MemoryTokenStore()..token = 'tok';
+    await AuthController(api, tokens).restore(); // online: caches the profile
+    await api.get('/sections/5'); // online: caches the class list
+
+    server.offline = true;
+    expect((await api.get('/sections/5'))['data'], isNotNull);
+    final auth = AuthController(api, tokens);
+    await auth.restore();
+    expect(auth.status, AuthStatus.signedIn);
+    final found = await AnecdoteRepository(api).searchStudents('dela');
+    expect(found.map((s) => s.lastName), contains('Dela Cruz'));
+
+    await auth.signOut();
+    expect(sync.cached('/auth/me'), isNull);
+    expect(server.localStore.values.containsKey('anecnotes_cache'), isFalse);
+  });
+
+  testWidgets('the server address can be changed from the sign-in screen', (tester) async {
+    final server = FakeServer();
+    await tester.pumpWidget(await server.offlineApp(signedIn: false));
+    await tester.pumpAndSettle();
+
+    expect(find.text('http://test'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('server-address')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('server-field')), 'abc.trycloudflare.com');
+    await tester.tap(find.byKey(const Key('server-save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('https://abc.trycloudflare.com'), findsOneWidget);
+    expect(server.localStore.values['anecnotes_server'], 'https://abc.trycloudflare.com/api/v1');
+  });
+
+  testWidgets('the bar shows offline items waiting and syncs them on tap', (tester) async {
+    final server = FakeServer();
+    await tester.pumpWidget(await server.offlineApp());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Online'), findsOneWidget);
+
+    server.offline = true;
+    await AnecdoteRepository(server.sync!.api).create(
+      studentId: 101,
+      occurredAt: DateTime(2026, 11, 30, 9),
+      description: 'Arrived late to first period.',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Offline · 1 waiting to sync'), findsOneWidget);
+
+    server.offline = false;
+    await tester.tap(find.byKey(const Key('sync-now')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Online · synced'), findsOneWidget);
+  });
+}

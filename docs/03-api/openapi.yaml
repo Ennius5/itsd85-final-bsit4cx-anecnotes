@@ -1266,6 +1266,7 @@ components:
         session_date: { type: string, format: date }
         period: { type: string, enum: [am, pm, whole_day] }
         device_time: { type: string, format: date-time, description: Phone clock at the moment of this save }
+        device_sent_at: { type: string, format: date-time, description: "Phone clock when the request was actually sent. Set by offline sync for a queued roll call, so a late sync is not flagged as clock skew." }
         reason: { type: string, description: Required for admin edits after the window }
         records: { type: array, items: { $ref: "#/components/schemas/AttendanceRecordInput" } }
     AttendanceSession:

@@ -31,6 +31,27 @@ The AI only gives guidance. It never decides anything about a student. Student n
 - **Web:** open the address your school administrator gives you, for example `https://<school-address>/`. Supported browsers are current versions of Chrome, Edge and Firefox.
 - **Android:** install the Anecnotes app (Android 10 or newer) that your administrator provides.
 
+### 2.1a The connection bar and the server address (Android)
+
+A thin bar at the bottom of every screen, including sign-in, shows **Online** or **Offline**, how many records are **waiting to sync**, and the server address. `[Screenshot 21: connection bar]`
+
+The server address can change (for example when the school's server restarts). When the app cannot connect:
+
+1. Ask the administrator for the current address.
+2. Tap the **pin icon** on the bar, type or paste the address (for example `abc.trycloudflare.com`), tap **Test**, then **Save**. You stay signed in.
+
+### 2.1b Working offline (Android)
+
+If you have signed in on the phone before, you can keep working without a connection:
+
+- Sections, class lists and roll calls you opened while online are still shown.
+- **New anecdotes** and **roll calls** are saved on the phone ("Saved on this phone. It will sync when you are online.").
+- They are sent automatically when the connection returns, or when you tap **Sync now** on the bar.
+- The 15-minute correction window still runs by the phone's clock.
+- Editing or resolving an anecdote, SF2 export and admin tasks need a connection.
+- If the server refuses a synced record (for example, the correction window had closed), a ⚠ appears on the bar; tap it to see what was not saved.
+- Signing out deletes everything stored on the phone. If records are still waiting, you are asked first.
+
 ### 2.2 Getting an account
 
 Accounts are created by the **admin**; there is no self sign-up. The admin gives you your email and a **temporary password**. Change it after your first sign-in (section 2.4).
@@ -174,6 +195,7 @@ Tap the **account icon**, then **Audit log**. Filter by action or date. Tap an e
 | The anecdote shows no AI category | The AI service may be busy. The anecdote is saved, and the analysis is retried. Guidance can set the category by hand. |
 | "The correction window has closed" | More than 15 minutes have passed since the roll call was first saved. Ask the admin to correct it. |
 | ⚠ clock on a roll call | Set the phone's date and time to automatic. |
+| "Offline" on the bar but the internet works | The server address changed. Tap the pin icon on the bar and enter the new address (section 2.1a). |
 | SF2 does not download | Allow downloads or pop-ups for the site, then try again. |
 | A student is missing from a section | Ask the admin to import the SF1 or add the student. |
 

@@ -81,7 +81,9 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
       MaterialPageRoute(builder: (_) => const AnecdoteFormScreen()),
     );
     if (created != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Anecdote saved.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(created.isQueued ? 'Saved on this phone. It will sync when you are online.' : 'Anecdote saved.'),
+      ));
       await _reload();
     }
   }

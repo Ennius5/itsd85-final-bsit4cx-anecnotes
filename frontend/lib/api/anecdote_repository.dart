@@ -39,7 +39,7 @@ class AnecdoteRepository {
     String? actionTaken,
     String? id,
   }) async {
-    final j = await _api.post('/anecdotes', {
+    final body = {
       'id': id ?? _uuid.v4(),
       'student_id': studentId,
       'occurred_at': occurredAt.toUtc().toIso8601String(),
@@ -47,7 +47,17 @@ class AnecdoteRepository {
       'description': description.trim(),
       'action_taken': _blankToNull(actionTaken),
       'device_time': DateTime.now().toUtc().toIso8601String(),
-    });
+    };
+    // Offline on Android: queued, and shown as waiting to sync.
+    final j = await _api.postOrQueue('/anecdotes', body, () => {
+          'data': {
+            ...body,
+            'author_id': 0,
+            'status': 'open',
+            'analysis': {'status': 'pending', 'label': 'Saved on this phone. It will sync when online.'},
+          },
+          'queued': true,
+        });
     return Anecdote.fromJson(j['data'] as Map<String, dynamic>);
   }
 
@@ -61,8 +71,15 @@ class AnecdoteRepository {
       );
 
   Future<List<Student>> searchStudents(String query) async {
-    final j = await _api.get('/students', query: {'q': query, 'per_page': '20'});
-    return [for (final s in j['data'] as List) Student.fromJson(s as Map<String, dynamic>)];
+    try {
+      final j = await _api.get('/students', query: {'q': query, 'per_page': '20'});
+      return [for (final s in j['data'] as List) Student.fromJson(s as Map<String, dynamic>)];
+    } on ApiException catch (e) {
+      final offline = _api.offline;
+      if (!e.isNetworkError || offline == null) rethrow;
+      // Offline: search the class lists seen while online.
+      return [for (final s in offline.searchStudents(query)) Student.fromJson(s)];
+    }
   }
 
   static String? _blankToNull(String? v) => v == null || v.trim().isEmpty ? null : v.trim();

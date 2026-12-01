@@ -57,8 +57,15 @@ class AuthController extends ChangeNotifier {
       user = User.fromJson(await api.get('/auth/me'));
       status = AuthStatus.signedIn;
     } on ApiException catch (e) {
+      final saved = e.isNetworkError ? api.offline?.cached('/auth/me') : null;
+      if (saved != null) {
+        // Offline on Android: keep working with the profile saved at the last sign-in.
+        user = User.fromJson(saved);
+        status = AuthStatus.signedIn;
+        notifyListeners();
+        return;
+      }
       if (e.isNetworkError) {
-        // Offline sign-in comes with the local database in M4; for now ask to sign in again.
         api.token = null;
       } else {
         await _store.clear();
@@ -97,6 +104,7 @@ class AuthController extends ChangeNotifier {
     api.token = null;
     user = null;
     await _store.clear();
+    await api.offline?.clearData(); // cached records and unsent items belong to this teacher
     status = AuthStatus.signedOut;
     notifyListeners();
   }

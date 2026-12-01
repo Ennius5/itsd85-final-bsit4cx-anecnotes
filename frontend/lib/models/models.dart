@@ -130,6 +130,9 @@ class Anecdote {
   }
 
   final String id;
+
+  /// Saved on this phone while offline, not yet on the server.
+  bool get isQueued => authorId == 0;
   final int studentId;
   final String studentName;
   final String? section;

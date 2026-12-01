@@ -63,7 +63,8 @@ class AttendanceRepository {
     RollCall? existing,
     String? reason,
   }) async {
-    final j = await api.post('/attendance-sessions', {
+    final now = DateTime.now();
+    final body = {
       'id': existing?.id ?? _uuid.v4(),
       'section_id': sectionId,
       'session_date': dateKey(date),
@@ -74,7 +75,15 @@ class AttendanceRepository {
         for (final MapEntry(key: enrollmentId, value: status) in statuses.entries)
           {'id': _uuid.v4(), 'enrollment_id': enrollmentId, 'status': status},
       ],
-    });
+    };
+    // Offline on Android: queued; the 15-minute window still runs by this phone's clock.
+    final j = await api.postOrQueue('/attendance-sessions', body, () => {
+          'data': {
+            ...body,
+            'edit_window_ends_at': (existing?.editWindowEndsAt ?? now.add(const Duration(minutes: 15))).toUtc().toIso8601String(),
+            'clock_skew': false,
+          },
+        });
     return RollCall.fromJson(j['data'] as Map<String, dynamic>);
   }
 }

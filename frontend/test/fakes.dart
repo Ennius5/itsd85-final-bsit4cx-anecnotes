@@ -5,6 +5,7 @@ import 'package:anecnotes/api/api_client.dart';
 import 'package:anecnotes/auth/auth_controller.dart';
 import 'package:anecnotes/app_scope.dart';
 import 'package:anecnotes/main.dart';
+import 'package:anecnotes/offline/offline_sync.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -187,8 +188,19 @@ class FakeServer {
         },
   };
 
+  /// Simulates no connection: every request fails like a dropped network.
+  bool offline = false;
+
+  /// Offline mode for tests that use [offlineApp].
+  final localStore = MemoryLocalStore();
+  OfflineSync? sync;
+
   late final client = MockClient((request) async {
+    if (offline) throw http.ClientException('No route to host');
     requests.add(request);
+    if (request.url.path == '/api/health') {
+      return http.Response(jsonEncode({'status': 'ok', 'commit': 'abc'}), 200, headers: {'content-type': 'application/json'});
+    }
     final path = request.url.path.replaceFirst('/api/v1', '');
     final isJson = request.headers['content-type']?.startsWith('application/json') ?? false;
     final body = request.body.isEmpty || !isJson
@@ -549,5 +561,17 @@ class FakeServer {
     if (signedIn && tokens is MemoryTokenStore) tokens.token = 'tok';
     final auth = AuthController(api, tokens)..restore();
     return AnecnotesApp(auth: auth, anecdotes: AnecdoteRepository(api));
+  }
+
+  /// The Android app: offline mode on, connection bar visible. Signed in with a saved token.
+  Future<Widget> offlineApp({bool signedIn = true}) async {
+    final api = ApiClient(httpClient: client, baseUri: Uri.parse('http://test/api/v1'));
+    sync = OfflineSync(api, localStore, autoSync: false);
+    await sync!.load();
+    final tokens = MemoryTokenStore();
+    if (signedIn) tokens.token = 'tok';
+    final auth = AuthController(api, tokens);
+    await auth.restore();
+    return AnecnotesApp(auth: auth, anecdotes: AnecdoteRepository(api), sync: sync);
   }
 }
