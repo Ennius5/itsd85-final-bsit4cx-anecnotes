@@ -48,6 +48,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/attendance-sessions', [AttendanceSessionController::class, 'index'])->name('attendance.index');
         Route::post('/attendance-sessions', [AttendanceSessionController::class, 'store'])->name('attendance.store');
         Route::apiResource('students', StudentController::class);
+        Route::get('/students/{student}/attendance', [StudentController::class, 'attendance'])->name('students.attendance');
 
         Route::apiResource('anecdotes', AnecdoteController::class);
         Route::post('/anecdotes/{anecdote}/resolve', [AnecdoteController::class, 'resolve'])->name('anecdotes.resolve');
