@@ -147,16 +147,33 @@ The general problem is that attendance and anecdotal records at Valencia Nationa
 
 ## Related Literature
 
-**TODO (M5, needs a literature search, not invented):** at least 15 sources overall with at least 8 from the last five years. Suggested topics and what each should support:
+### Teacher workload in Philippine public schools
 
-1. Anecdotal records as evidence in guidance and counseling practice (Philippine context if possible), and DepEd policy on learner records and school forms.
-2. Early warning systems in schools based on attendance and behavior indicators, and their effect on intervention timing.
-3. Teacher workload from administrative paperwork in Philippine public schools.
-4. Use of large language models for short-text classification, including zero-shot and few-shot classification [8] and code-switched English–Filipino text.
-5. Responsible AI in education: human-in-the-loop decisions, transparency labeling and data minimization; privacy obligations under RA 10173 [1].
-6. Evaluation of usability and software quality with SUS [5], [6] and ISO/IEC 25010 [7].
+David, Albert and Vizmanos found that public school teachers carry many duties besides the six hours of daily teaching set by the Magna Carta for Public School Teachers [8]. These include paperwork, reports, training, and tasks for government programs, and the authors argue that this crowds out instruction. They also note that public schools have far fewer administrative staff than private schools, and they recommend reducing non-teaching work. *Design implication:* Anecnotes targets two recurring paper tasks, the monthly SF2 transcription and compiling anecdotes. It keeps each to a few taps, so the system removes work rather than adding a new reporting duty.
 
-Each source should be summarized in two or three sentences, saying how it informed a design decision in Anecnotes (for example, why flags are confirmed by a counselor rather than acted on automatically).
+### Early-warning indicators
+
+Bowers reviews early-warning systems for dropping out of upper secondary school [9]. Attendance, behavior and course performance are the strongest and most widely used indicators, and their value depends on being timely and acted on by people who know the learner. *Design implication:* Anecnotes computes two indicators continuously from data teachers already record: repeated or severe behavior in anecdotes, and absence on several school days in a row. It hands them to the guidance counselor as flags to review, not as automated decisions or risk scores.
+
+### Large language models as text classifiers
+
+Brown et al. showed that large language models can perform new tasks from a short instruction and a few examples, without task-specific training [10]. Gilardi, Alizadeh and Kubli found that zero-shot ChatGPT was more accurate than crowd workers on several text-annotation tasks, at about a thirtieth of the cost [11]. Wang, Pang and Lin likewise report that LLMs are effective zero-shot classifiers on three of four datasets, especially for small teams without classification expertise [12]. Bucher and Martini caution that fine-tuned smaller models still outperform zero-shot generative models when labeled training data exist [13]. *Design implication:* the school has no labeled anecdotes to train on, so zero-shot classification with a written category guide is the practical first step. The model is chosen by configuration so it can be replaced, and the design keeps the option of a fine-tuned or local open-weight model [14] once labeled data exist. Accuracy is measured with macro F1 [2] rather than assumed.
+
+### Code-switched Philippine text
+
+Teachers write anecdotes in English, Filipino and Taglish. Herrera, Aich and Parde built TweetTaglish, a dataset of more than 20,000 Tagalog-English code-switched posts, because mixed-language text is common in Philippine discourse and poorly served by monolingual tools [15]. *Design implication:* the classification prompt states that records may be in English, Filipino or Taglish. The evaluation set deliberately includes Filipino and Taglish anecdotes.
+
+### Responsible AI in education and data privacy
+
+Yan et al.'s scoping review of 118 studies on LLMs in education finds recurring practical and ethical concerns: reliability, transparency, privacy, equity and beneficence. It recommends human-centred design throughout [16]. A later survey likewise lists data security, student privacy and bias mitigation as open requirements for educational LLM systems [17]. The Philippine Data Privacy Act requires proportionality, data minimization and security for personal data, which includes learners' records [1]. *Design implication:* names and learner reference numbers are redacted before any text leaves the server. Only synthetic data is used outside production. AI output is labeled as machine-generated and can be corrected, and every flag needs a counselor's decision. All AI calls and sensitive changes are logged. The web application follows common security practice (OWASP Top 10 [18]) and readable, accessible interface guidelines (WCAG 2.2 [19]).
+
+### Offline data synchronization
+
+Systems that accept writes on several devices must decide what happens when two copies of a record change independently. Amazon's Dynamo uses version vectors to detect concurrent updates and leaves their reconciliation to the application [20]. Conflict-free replicated data types merge concurrent updates automatically, but only for data types whose operations commute [21]. *Design implication:* anecdotes and roll calls are records with business rules, such as the 15-minute correction window and authorship. So Anecnotes detects stale offline changes with a version check on the server, lets the newest server version win by default, and asks the user to resolve conflicts explicitly. It does not merge automatically or let the last write win silently.
+
+### Measuring usability and quality
+
+The System Usability Scale is a ten-item questionnaire scored from 0 to 100 [5]. Lewis's review of thirty years of research supports its reliability and validity and recommends its continued use [22]. Bangor, Kortum and Miller map scores to adjective ratings, where about 68 is average and 80 or more is good [6]. ISO/IEC 25010 defines the product quality characteristics used for the second questionnaire [7]. *Design implication:* user acceptance testing uses both instruments, so results can be compared with other systems and with the course's targets.
 
 ## Existing Similar Systems
 
@@ -430,13 +447,13 @@ The integrated technology is a generative AI language model used for two tasks: 
 
 | Layer | Technology | Reason |
 |---|---|---|
-| Client | Flutter (Dart 3.13), Material 3; packages `http`, `flutter_secure_storage`, `file_picker`, `intl` | One codebase for web and Android; strong widget testing [9]. |
-| API | Laravel 12 on PHP 8.2; Sanctum 4 tokens; database queue | Mature, batteries-included framework with migrations, validation, queues and testing [10]. |
+| Client | Flutter (Dart 3.13), Material 3; packages `http`, `flutter_secure_storage`, `file_picker`, `intl` | One codebase for web and Android; strong widget testing [23]. |
+| API | Laravel 12 on PHP 8.2; Sanctum 4 tokens; database queue | Mature, batteries-included framework with migrations, validation, queues and testing [24]. |
 | Spreadsheets | PhpSpreadsheet 5 | Reads SF1 and writes SF2 in the original Excel layout. |
 | API docs | Scramble (code-generated OpenAPI) + hand-maintained OpenAPI 3.1 | Live docs at `/api/docs`; examples and checks in the repository [4]. |
-| Database | PostgreSQL 17 | Reliable open-source RDBMS with UUIDs, time zones and JSON [11]. |
-| AI | Groq (main) and OpenRouter (fallback) through one OpenAI-compatible client; open-weight model such as Qwen2.5 recommended for on-premises use [12] | Free tiers for the demo; provider set by configuration, not code. |
-| Hosting | Docker Compose; Caddy 2; Cloudflare tunnel | Reproducible one-server deployment; HTTPS without a public IP [13]. |
+| Database | PostgreSQL 17 | Reliable open-source RDBMS with UUIDs, time zones and JSON [25]. |
+| AI | Groq (main) and OpenRouter (fallback) through one OpenAI-compatible client; open-weight model such as Qwen2.5 recommended for on-premises use [14] | Free tiers for the demo; provider set by configuration, not code. |
+| Hosting | Docker Compose; Caddy 2; Cloudflare tunnel | Reproducible one-server deployment; HTTPS without a public IP [26]. |
 | CI/CD | GitHub Actions (hosted runners for checks, self-hosted runner for deploy) | Required checks on every PR; deploy on merge. |
 | Quality | Pest, Larastan (PHPStan), Laravel Pint; `flutter analyze`, `flutter test` | Tests, static analysis and consistent style. |
 
@@ -658,7 +675,7 @@ Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, de
 ## Recommendations
 
 1. Implement the offline-first Android mode, starting with the partial design (offline capture and manual sync), to meet the classroom connectivity constraint.
-2. For real school use, replace the free hosted AI providers with an open-weight model (for example Qwen2.5 [12]) served on the school's own server, so no learner text leaves the school.
+2. For real school use, replace the free hosted AI providers with an open-weight model (for example Qwen2.5 [14]) served on the school's own server, so no learner text leaves the school.
 3. Add similar-wording grouping (`pg_trgm`) to catch repeated incidents the classifier puts in different categories.
 4. Move to a permanent domain and a named Cloudflare tunnel, and to a dedicated server.
 5. Evaluate with real (consented, anonymized) anecdotes under a data-sharing agreement, and periodically re-check classifier accuracy as models change.
@@ -666,7 +683,7 @@ Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, de
 
 # References {.unnumbered}
 
-**TODO:** add the related-studies sources from Chapter 2 (at least 8 from the last five years overall) and renumber in order of first citation. All entries below are real, but check access dates and editions before submission.
+IEEE style, numbered in order of first citation. 26 sources, 16 of them from 2021 or later. Check access dates and editions before submission.
 
 [1] Republic of the Philippines, *Republic Act No. 10173: Data Privacy Act of 2012*, Aug. 15, 2012.
 
@@ -682,21 +699,43 @@ Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, de
 
 [7] *Systems and Software Engineering — Systems and Software Quality Requirements and Evaluation (SQuaRE) — Product Quality Model*, ISO/IEC 25010:2023, 2023.
 
-[8] T. Brown *et al.*, "Language models are few-shot learners," in *Advances in Neural Information Processing Systems*, vol. 33, 2020, pp. 1877–1901.
+[8] C. C. David, J. R. G. Albert, and J. F. V. Vizmanos, "Pressures on public school teachers and implications on quality," Philippine Institute for Development Studies, Policy Notes, 2019.
 
-[9] Google, "Flutter documentation," 2025. [Online]. Available: https://docs.flutter.dev
+[9] A. J. Bowers, "Early warning systems and indicators of dropping out of upper secondary school: The emerging role of digital technologies," in *OECD Digital Education Outlook 2021*. Paris: OECD Publishing, 2021.
 
-[10] Laravel, "Laravel 12.x documentation," 2025. [Online]. Available: https://laravel.com/docs/12.x
+[10] T. Brown *et al.*, "Language models are few-shot learners," in *Advances in Neural Information Processing Systems*, vol. 33, 2020, pp. 1877–1901.
 
-[11] The PostgreSQL Global Development Group, "PostgreSQL 17 documentation," 2024. [Online]. Available: https://www.postgresql.org/docs/17/
+[11] F. Gilardi, M. Alizadeh, and M. Kubli, "ChatGPT outperforms crowd workers for text-annotation tasks," *Proceedings of the National Academy of Sciences*, vol. 120, no. 30, Art. no. e2305016120, 2023.
 
-[12] Qwen Team, "Qwen2.5 technical report," arXiv:2412.15115, 2024.
+[12] Z. Wang, Y. Pang, and Y. Lin, "Large language models are zero-shot text classifiers," arXiv:2312.01044, 2023.
 
-[13] Cloudflare, "Cloudflare Tunnel," Cloudflare Docs, 2025. [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+[13] M. J. J. Bucher and M. Martini, "Fine-tuned 'small' LLMs (still) significantly outperform zero-shot generative AI models in text classification," arXiv:2406.08660, 2024.
 
-[14] OWASP Foundation, "OWASP Top 10:2021," 2021. [Online]. Available: https://owasp.org/Top10/
+[14] Qwen Team, "Qwen2.5 technical report," arXiv:2412.15115, 2024.
 
-[15] W3C, *Web Content Accessibility Guidelines (WCAG) 2.2*, W3C Recommendation, Oct. 2023.
+[15] M. Herrera, A. Aich, and N. Parde, "TweetTaglish: A dataset for investigating Tagalog-English code-switching," in *Proc. 13th Language Resources and Evaluation Conference (LREC)*, Marseille, France, 2022, pp. 2090–2097. [Online]. Available: https://aclanthology.org/2022.lrec-1.225
+
+[16] L. Yan *et al.*, "Practical and ethical challenges of large language models in education: A systematic scoping review," arXiv:2303.13379, 2023.
+
+[17] S. Wang *et al.*, "Large language models for education: A survey and outlook," arXiv:2403.18105, 2024.
+
+[18] OWASP Foundation, "OWASP Top 10:2021," 2021. [Online]. Available: https://owasp.org/Top10/
+
+[19] W3C, *Web Content Accessibility Guidelines (WCAG) 2.2*, W3C Recommendation, Oct. 2023.
+
+[20] G. DeCandia *et al.*, "Dynamo: Amazon's highly available key-value store," in *Proc. 21st ACM Symposium on Operating Systems Principles (SOSP)*, 2007, pp. 205–220.
+
+[21] M. Shapiro, N. Preguiça, C. Baquero, and M. Zawirski, "Conflict-free replicated data types," in *Proc. 13th International Symposium on Stabilization, Safety, and Security of Distributed Systems (SSS)*, 2011, pp. 386–400.
+
+[22] J. R. Lewis, "The System Usability Scale: Past, present, and future," *International Journal of Human–Computer Interaction*, vol. 34, no. 7, pp. 577–590, 2018.
+
+[23] Google, "Flutter documentation," 2025. [Online]. Available: https://docs.flutter.dev
+
+[24] Laravel, "Laravel 12.x documentation," 2025. [Online]. Available: https://laravel.com/docs/12.x
+
+[25] The PostgreSQL Global Development Group, "PostgreSQL 17 documentation," 2024. [Online]. Available: https://www.postgresql.org/docs/17/
+
+[26] Cloudflare, "Cloudflare Tunnel," Cloudflare Docs, 2025. [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 
 # Appendices {.unnumbered}
 
