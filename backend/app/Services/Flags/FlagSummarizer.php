@@ -36,6 +36,9 @@ class FlagSummarizer
         }
         $flag->loadMissing(['student', 'anecdotes']);
         $anecdotes = $flag->anecdotes->sortBy('occurred_at')->values();
+        if ($anecdotes->isEmpty()) {
+            return null; // e.g. a consecutive-absence flag: nothing written to summarize
+        }
         $student = $flag->student;
         $people = [['[STUDENT]', array_values(array_filter([$student->first_name, $student->last_name, $student->middle_name]))]];
         User::query()->pluck('name')->each(function (string $name) use (&$people) {

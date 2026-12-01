@@ -40,4 +40,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tab-flags')), findsNothing);
   });
+
+  testWidgets('a consecutive-absence flag says how many school days, not anecdotes', (tester) async {
+    final server = FakeServer(role: 'guidance', userId: 3);
+    server.flags.first
+      ..['trigger'] = 'consecutive_absence'
+      ..['category'] = 'attendance_absence';
+    await openFlag(tester, server);
+    expect(find.textContaining('Attendance · Consecutive absences'), findsOneWidget);
+    expect(find.textContaining('Absent 3 school days in a row'), findsOneWidget);
+  });
 }

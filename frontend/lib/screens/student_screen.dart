@@ -207,13 +207,16 @@ class _AttendanceCard extends StatelessWidget {
     final c = data['counts'] as Map<String, dynamic>;
     final rate = data['rate'] as num?;
     final records = (data['records'] as List).cast<Map<String, dynamic>>();
+    final streak = data['absence_streak'] as int? ?? 0;
+    final alert = data['absence_streak_alert'] as int? ?? 3;
     final day = DateFormat('EEE, MMM d');
     const labels = {'absent': 'Absent', 'late': 'Late', 'excused': 'Excused'};
     return Card(
       key: const Key('attendance-card'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: ExpansionTile(
-        title: const Text('Attendance (last 90 days)'),
+        leading: streak >= alert ? Icon(Icons.warning_amber, color: Theme.of(context).colorScheme.error) : null,
+        title: Text(streak >= alert ? 'Absent $streak school days in a row' : 'Attendance (last 90 days)'),
         subtitle: Text(
           '${rate == null ? 'No roll calls yet' : '${(rate * 100).round()}% attended'}'
           ' · ${c['absent']} absent · ${c['late']} late · ${c['excused']} excused',

@@ -9,6 +9,7 @@ use App\Models\AttendanceSession;
 use App\Models\AuditLog;
 use App\Models\Section;
 use App\Models\User;
+use App\Services\Flags\AbsenceDetector;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -122,6 +123,7 @@ class AttendanceSessionController extends Controller
                 return $session;
             });
             AuditLog::record('attendance_taken', $session, null, ['period' => $data['period'], 'records' => count($data['records'])]);
+            app(AbsenceDetector::class)->checkSession($session);
 
             return (new AttendanceSessionResource($session->load(['records', 'takenBy'])))->response()->setStatusCode(201);
         }
@@ -174,6 +176,8 @@ class AttendanceSessionController extends Controller
                 'after_window' => ! $windowOpen,
             ]));
         }
+
+        app(AbsenceDetector::class)->checkSession($session);
 
         return (new AttendanceSessionResource($session->load(['records', 'takenBy'])))->response()->setStatusCode(200);
     }

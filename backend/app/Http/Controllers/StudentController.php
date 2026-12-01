@@ -10,6 +10,7 @@ use App\Models\Enrollment;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Flags\AbsenceDetector;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -197,7 +198,15 @@ class StudentController extends Controller
         $counts = $rows->countBy('status');
         $attended = ($counts['present'] ?? 0) + ($counts['late'] ?? 0);
 
+        $detector = app(AbsenceDetector::class);
+        $streak = $enrollments->filter(fn (Enrollment $e) => $e->status === 'active')
+            ->map(fn (Enrollment $e) => $detector->streak($e->id, $e->section_id)->count())->max() ?? 0;
+
         return response()->json(['data' => [
+            /** School days absent in a row, up to today (0 if the last roll call did not mark them absent). */
+            'absence_streak' => $streak,
+            /** The streak length that raises a flag. */
+            'absence_streak_alert' => (int) config('attendance.absence_streak_days'),
             'from' => $from,
             'to' => $to,
             'counts' => [

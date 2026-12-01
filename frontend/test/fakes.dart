@@ -74,6 +74,9 @@ class FakeServer {
   ];
   final flagReviews = <Map<String, dynamic>>[];
 
+  /// School days the student has been absent in a row (student attendance card).
+  int absenceStreak = 0;
+
   static Map<String, dynamic> rollCall({
     String id = 'rc-1',
     String period = 'whole_day',
@@ -467,6 +470,8 @@ class FakeServer {
         'data': {
           'from': '2026-09-01',
           'to': '2026-11-30',
+          'absence_streak': absenceStreak,
+          'absence_streak_alert': 3,
           'counts': {'present': 40, 'late': 2, 'absent': 3, 'excused': 0},
           'rate': 0.933,
           'records': [
