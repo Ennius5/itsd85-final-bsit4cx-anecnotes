@@ -1,0 +1,497 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+
+\begin{document}
+
+\title{Anecnotes: An AI-Assisted Anecdotal Record and Attendance System with Repeated-Behavior Detection for a Philippine Public High School}
+
+\author{\IEEEauthorblockN{Ethan H. Campomanes}
+\IEEEauthorblockA{BSIT 4Cx, College of Information Sciences and Computing\\
+ITSD~85 Special Topics in Software Development}}
+
+\maketitle
+
+\begin{abstract}
+Teachers in Philippine public high schools keep attendance and anecdotal behavior records on paper, copy attendance
+into DepEd School Form~2 by hand, and pass anecdotes to the guidance office in batches, so a learner's repeated
+behavior is seen late. We present Anecnotes, a web and Android system built from one Flutter codebase on a Laravel
+REST API and PostgreSQL. Advisers take roll call on a seat plan, including offline on the phone, and export SF2;
+teachers write anecdotes that a hosted large language model classifies by category and severity after learner names
+are redacted; and a rule engine raises behavior flags (three same-category anecdotes in 30 days, any high-severity
+anecdote, or three school days absent in a row) that a counselor confirms or dismisses. Offline changes sync with
+explicit conflict resolution in which the newest server version wins by default. On 64 hand-labeled synthetic
+anecdotes in English, Filipino and Taglish, the classifier reached a category macro F1 of 0.98 and a severity macro
+F1 of 0.88; applied to 10 simulated learner timelines, the flag rule had a precision and recall of 1.00, with a mean
+latency of 1.29~s per classification. We discuss why these results are likely optimistic and what a field evaluation
+must add.
+\end{abstract}
+
+\begin{IEEEkeywords}
+anecdotal records, attendance, early warning, large language models, text classification, offline-first, Flutter, Laravel
+\end{IEEEkeywords}
+
+\section{Introduction}
+Philippine public school teachers carry a heavy administrative load on top of six hours of daily teaching, and
+studies of teacher workload report that paperwork crowds out instruction while public schools lack the clerical staff
+of private ones \cite{david2019pressures}. Two recurring paper tasks are attendance and anecdotal records. Advisers mark
+attendance daily and, each month, transcribe it into DepEd School Form~2 (SF2). Teachers also write short factual notes
+about learner behavior; these notes are the guidance office's main evidence when it decides to call in a learner and
+their family. Because each teacher keeps their own notes, a learner who is late to three different classes in a month
+appears in three notebooks, and the pattern surfaces only when the notes are compiled.
+
+Attendance, behavior and course performance are the core indicators of school early-warning systems, and acting on
+them early is the point of such systems \cite{bowers2021ews}. Free-text anecdotes, however, are hard to count. Recent
+large language models (LLMs) can label short texts without task-specific training
+\cite{gilardi2023chatgpt,wang2023zeroshot}, which suggests a low-cost way to turn narrative notes into countable
+categories, provided that privacy and human oversight are designed in \cite{yan2023ethical,ra10173}.
+
+\textbf{Objectives.} The project set out to (1)~enforce three roles (admin, adviser/teacher, guidance) on the server;
+(2)~import SF1 class lists and export SF2 with a fast roll call, online or offline; (3)~classify anecdotes by category
+and severity with a macro F1 of at least 0.75; (4)~flag repeated behavior with precision and recall of at least 0.80;
+and (5)~reach a System Usability Scale (SUS) score of at least 68 and an ISO/IEC~25010 mean of at least 3.40 with at
+least five users.
+
+\textbf{Contributions.} (i)~A complete, deployed system for a real school context that combines DepEd form workflows
+with AI-assisted anecdote classification; (ii)~a privacy-preserving integration pattern: name redaction, an
+OpenAI-compatible client with provider fallback, logging of every call, and human confirmation of every flag;
+(iii)~an offline-first phone client with server-authoritative conflict resolution; and (iv)~a reproducible evaluation
+harness with the test sets published in the repository.
+
+\section{Related Work}
+\textbf{LLMs as text classifiers.} Gilardi et al.\ found zero-shot ChatGPT more accurate than crowd workers on several
+annotation tasks at a fraction of the cost \cite{gilardi2023chatgpt}, and Wang et al.\ report LLMs to be effective
+zero-shot classifiers on three of four datasets \cite{wang2023zeroshot}. Bucher and Martini counter that fine-tuned
+smaller models still outperform zero-shot generative models when labeled training data exist
+\cite{bucher2024finetuned}. Anecnotes has no labeled school data to fine-tune on, which favors the zero-shot approach
+for a first deployment while keeping the model replaceable by configuration.
+
+\textbf{Code-switched Philippine text.} Teachers write in English, Filipino and Taglish. Resources for Tagalog-English
+code-switching such as TweetTaglish \cite{herrera2022tweettaglish} show that mixed-language text is common and that
+monolingual tools handle it poorly; general multilingual LLMs are therefore attractive, but their accuracy on local
+school language must be measured rather than assumed.
+
+\textbf{Early-warning systems.} Early-warning research identifies attendance, behavior and course performance as
+predictors of dropping out and stresses timely, actionable indicators \cite{bowers2021ews}. Most systems use
+structured referral data; Anecnotes instead derives indicators from free-text anecdotes and from consecutive absences.
+
+\textbf{AI in education.} Reviews of LLMs in education call for human-centered design, transparency, privacy and bias
+mitigation \cite{yan2023ethical,wang2024llmedu}. Anecnotes treats AI output as guidance: it is labeled as
+machine-generated, can be corrected, and never triggers an action without a counselor.
+
+\textbf{Existing systems.} The DepEd Learner Information System holds official learner records and produces SF1 but
+records neither daily seat-plan attendance nor anecdotes. Commercial school information systems log attendance and
+incidents but do not produce DepEd forms or analyze narrative notes. None combines DepEd attendance forms with
+AI-assisted classification of anecdotes and counselor-confirmed alerts. Table~\ref{tab:compare} summarizes the
+comparison at the level of features (based on the products' public descriptions).
+
+\begin{table}[t]
+\caption{Feature Comparison with Existing Approaches}
+\label{tab:compare}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Feature & DepEd LIS & Generic SIS & Anecnotes \\
+\midrule
+Daily attendance by teacher & -- & yes & yes (seat plan) \\
+SF1 import / SF2 export & SF1 source & -- & yes \\
+Free-text anecdotal records & -- & partial & yes \\
+Automatic category and severity & -- & -- & yes (correctable) \\
+Repeated-behavior alerts & -- & reports & flags + summary \\
+Works offline on a phone & -- & varies & yes \\
+Role-based access, audit log & yes & yes & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System Design}
+\subsection{Requirements and roles}
+Requirements were written as eighteen user stories with acceptance criteria, traced to API endpoints, screens and
+automated tests. The system has three stored roles; an \emph{adviser} is a teacher assigned to a section and gains
+attendance duties for that section only (Table~\ref{tab:roles}). Non-functional requirements cover security (HTTPS,
+hashed passwords, revocable tokens, server-side authorization on every request), privacy (minimal data to the AI,
+synthetic data only outside production, audit logging), performance (an anecdote saves at once while analysis runs in
+the background), availability (provider fallback, tested backup and restore) and usability (a roll call in a few taps,
+SUS of at least 68).
+
+\begin{table}[t]
+\caption{Roles and Main Permissions}
+\label{tab:roles}
+\centering
+\begin{tabular}{@{}p{0.2\columnwidth}p{0.72\columnwidth}@{}}
+\toprule
+Role & Main permissions \\
+\midrule
+Teacher & Write, edit and delete own anecdotes; see AI category and severity \\
+Adviser & Teacher rights plus seat plan, roll call, SF2 export, student attendance and statistics for own sections \\
+Guidance & Read all anecdotes; correct AI labels; resolve anecdotes; review flags and AI summaries; school-wide statistics \\
+Admin & Accounts, sections, students, SF1 import, attendance corrections after the window (with reason), audit log \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the architecture. The Flutter client (web and Android) talks only to the Laravel API; it
+never calls an AI provider. The API stores data in PostgreSQL and places AI work on a database-backed queue processed
+by a worker. A Caddy reverse proxy serves the web build, and a Cloudflare tunnel provides public HTTPS without opening
+ports \cite{fielding2000rest}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=4mm and 6mm, font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=6mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=1.6mm]}}]
+\node[box] (web) {Flutter web};
+\node[box, below=of web] (apk) {Flutter Android\\(offline outbox)};
+\node[box, right=10mm of web, yshift=-5mm] (cf) {Cloudflare\\tunnel};
+\node[box, right=of cf] (api) {Laravel API\\(Sanctum)};
+\node[box, below=of api] (db) {PostgreSQL};
+\node[box, right=of api] (q) {Queue\\worker};
+\node[box, below=of q] (ai) {LLM providers\\main + fallback};
+\draw[arr] (web) -- (cf); \draw[arr] (apk) -- (cf); \draw[arr] (cf) -- (api);
+\draw[arr] (api) -- (db); \draw[arr] (api) -- (q); \draw[arr] (q) -- node[right]{\tiny redacted} (ai);
+\end{tikzpicture}
+\caption{Architecture. Clients reach the API over HTTPS; only the queue worker calls the AI providers.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Data model and API}
+The database has eleven main tables: users, school years, sections, students, enrollments (which also hold the seat),
+attendance sessions and records, anecdotes, AI analyses, behavior flags (linked to their anecdotes) and an append-only
+audit log. Anecdotes and roll calls carry identifiers generated on the phone, so resending a record never creates a
+duplicate. Fig.~\ref{fig:erd} shows the core entities. The REST API has 39 operations under \texttt{/api/v1}, documented with OpenAPI~3.1 \cite{openapi31} and
+checked against a specification generated from the code. Table~\ref{tab:api} groups the main resources.
+
+\begin{table}[t]
+\caption{Main API Resources (under /api/v1)}
+\label{tab:api}
+\centering
+\begin{tabular}{@{}p{0.3\columnwidth}p{0.62\columnwidth}@{}}
+\toprule
+Resource & Purpose \\
+\midrule
+\texttt{/auth} & Sign in and out, profile, change password \\
+\texttt{/users} & Create, lock, deactivate, reset accounts \\
+\texttt{/sections}, \texttt{/students} & School setup, seat plan, per-student attendance \\
+\texttt{/imports/sf1} & Upload, preview and confirm an SF1 class list \\
+\texttt{/attendance-sessions} & Roll calls (idempotent, conflict-checked) \\
+\texttt{/sections/\{id\}/sf2} & Monthly SF2 workbook \\
+\texttt{/anecdotes} & Anecdotes, resolution, AI analysis \\
+\texttt{/behavior-flags} & Flags, AI summary, confirm or dismiss \\
+\texttt{/stats}, \texttt{/audit-logs} & Statistics, audit trail \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=5mm and 4mm,
+  ent/.style={draw, rounded corners=1pt, align=center, inner sep=2pt, minimum width=14mm, minimum height=5mm},
+  rel/.style={-}]
+\node[ent] (sec) {sections};
+\node[ent, right=of sec] (enr) {enrollments\\(seat)};
+\node[ent, right=of enr] (stu) {students};
+\node[ent, below=of sec] (ses) {attendance\\sessions};
+\node[ent, below=of enr] (rec) {attendance\\records};
+\node[ent, below=of stu] (ane) {anecdotes};
+\node[ent, below=of ane] (ai) {ai\_analyses};
+\node[ent, left=of ai] (flg) {behavior\\flags};
+\node[ent, left=of flg] (usr) {users};
+\node[ent, above=of sec] (sy) {school\_years};
+\node[ent, above=of stu] (aud) {audit\_logs};
+\draw[rel] (sy) -- node[left]{1:n} (sec);
+\draw[rel] (sec) -- node[above]{1:n} (enr); \draw[rel] (enr) -- node[above]{n:1} (stu);
+\draw[rel] (sec) -- node[left]{1:n} (ses); \draw[rel] (ses) -- node[above]{1:n} (rec);
+\draw[rel] (enr) -- (rec); \draw[rel] (stu) -- node[right]{1:n} (ane);
+\draw[rel] (ane) -- node[right]{1:n} (ai); \draw[rel] (flg) -- node[above]{n:m} (ane);
+\draw[rel] (stu) to[bend left=40] (flg); \draw[rel] (usr) -- node[above]{author} (flg);
+\end{tikzpicture}
+\caption{Core entities (simplified). Users author anecdotes and roll calls; every change is written to the audit log.}
+\label{fig:erd}
+\end{figure}
+
+\subsection{AI integration}
+When an anecdote is saved, a queued job sends its text to the classifier. A redactor first replaces the learner's
+names and 12-digit learner reference numbers with placeholders. One OpenAI-compatible client calls the main provider
+and, on timeout, error, rate limit or an invalid answer, a list of fallback models; the provider is chosen by
+configuration, so a school can switch to an open-weight model served locally (e.g., Qwen2.5 \cite{qwen2024})
+without code changes. The prompt asks for one of eight categories, a severity (low, medium, high) and a confidence,
+and the answer is validated before it is stored. Every call is logged with provider, model, outcome and latency. A
+human correction always overrides the AI. For a flagged learner, the model also writes a short summary whose every
+sentence must cite the anecdotes it is based on.
+
+\subsection{Flag rules}
+A flag is raised when a learner has (a)~three or more anecdotes of one category within 30 days, (b)~any high-severity
+anecdote, or (c)~three school days absent in a row, counting only days with a roll call so that weekends and holidays
+neither count nor break the streak. A counselor confirms or dismisses each flag with a note; no flag triggers any
+action by itself.
+
+\subsection{Security, privacy and offline sync}
+Role and section ownership are checked on every request; sign-in is rate-limited; tokens expire after a configurable
+number of days without use (1--30, default~7). Only synthetic data is used in development and evaluation, in line with
+the Philippine Data Privacy Act \cite{ra10173}. The Android client keeps an encrypted outbox of new and edited records
+and a cache of what the teacher last opened, and stays usable offline behind the phone's own screen lock. On sync, an
+edit is sent with the version it was based on; if the server's copy is newer, the server answers \texttt{409} with its
+current version and the phone shows both side by side so the teacher keeps the server version (the default), keeps
+theirs, or merges per field. This server-authoritative check avoids the silent data loss of last-write-wins
+replication \cite{decandia2007dynamo,shapiro2011crdt}; an explicit override never bypasses the 15-minute attendance
+correction window. Fig.~\ref{fig:sync} shows the exchange. Records left unsent for more than three days (for example
+on a phone that was lost while the teacher kept working on the web) are not sent until the teacher reviews them, and a
+token rejected during sync keeps the unsent records for the same teacher instead of deleting them.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=1.5mm]}]
+\node (p) at (0,0) {Phone (offline edit, base $v_1$)};
+\node (s) at (5.2,0) {Server (now $v_2$)};
+\draw (0,-0.25) -- (0,-3.3); \draw (5.2,-0.25) -- (5.2,-3.3);
+\draw[->] (0,-0.6) -- node[above]{PATCH, base\_updated\_at $=v_1$} (5.2,-0.6);
+\draw[->] (5.2,-1.2) -- node[above]{409 Conflict + current $v_2$} (0,-1.2);
+\node[align=center, fill=white, draw, rounded corners=2pt] at (2.6,-1.95) {side-by-side screen: keep server\\ (default) / keep phone / pick fields};
+\draw[->] (0,-2.75) -- node[above]{only if user chose: resend with force} (5.2,-2.75);
+\draw[->] (5.2,-3.15) -- node[below]{200 (permissions, window, audit log)} (0,-3.15);
+\end{tikzpicture}
+\caption{Sync conflict: the newest server version wins unless the user explicitly chooses otherwise.}
+\label{fig:sync}
+\end{figure}
+
+\section{Implementation and Deployment}
+Table~\ref{tab:stack} lists the stack. The whole system runs with Docker Compose on one machine. Every pull request
+must pass two GitHub Actions jobs: the backend job runs Laravel Pint, Larastan static analysis and the Pest test suite
+against PostgreSQL; the frontend job runs \texttt{flutter analyze} and the widget tests. Merging to the main branch
+deploys automatically through a self-hosted runner, which rebuilds the containers and fails the deployment unless the
+health endpoint reports the new commit (Fig.~\ref{fig:cicd}). Backups are taken with a script and a restore was
+tested and recorded.
+
+\textbf{Operations.} A startup script brings the stack back after a restart: it starts Docker, the deployment runner
+and the containers, waits for the health check and prints the current public address. Settings that a school may
+change are environment variables rather than code: the AI providers and models, the attendance correction window, the
+consecutive-absence threshold (default three days) and the number of days a phone may stay signed in offline (default
+seven, between one and thirty). The health endpoint reports the database status and deployed commit; the
+\texttt{ai\_analyses} table shows each AI call's provider, outcome and latency, so a rise in fallbacks or failures
+reveals a retired or rate-limited model; and the audit log records every sensitive change with old and new values.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm and 3mm, font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=6mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=1.5mm]}}]
+\node[box] (pr) {Pull\\request};
+\node[box, right=of pr, yshift=4mm] (b) {backend: Pint,\\Larastan, Pest};
+\node[box, right=of pr, yshift=-4mm] (f) {frontend:\\analyze, tests};
+\node[box, right=of b, yshift=-4mm] (m) {merge to\\main};
+\node[box, right=of m] (d) {self-hosted\\deploy};
+\node[box, right=of d] (h) {health =\\new commit};
+\draw[arr] (pr) -- (b); \draw[arr] (pr) -- (f); \draw[arr] (b) -- (m); \draw[arr] (f) -- (m);
+\draw[arr] (m) -- (d); \draw[arr] (d) -- (h);
+\end{tikzpicture}
+\caption{CI/CD: both checks are required before a merge; a merge deploys automatically.}
+\label{fig:cicd}
+\end{figure}
+
+\textbf{Key modules.} The SF1 parser reads the DepEd class-list workbook, matches learners by learner reference
+number and shows a preview of new, matched and problem rows before anything is saved; the SF2 writer fills the
+monthly attendance grid and totals in the official layout. The classifier, redactor and summarizer form the AI layer
+described above. The absence detector runs after every roll call save, including late syncs from phones, and keeps one
+flag per streak, updating it as the streak grows. A statistics endpoint aggregates attendance rates, anecdote
+categories and flags per section and month; the client draws them as pie, bar or line charts with a
+colorblind-checked palette, with a table view for exact figures.
+
+\textbf{Process.} The project was developed alone over eight weeks in milestone order (proposal, design, core
+features, integration and deployment, evaluation), with every change on a short-lived branch, a pull request linked
+to an issue on a project board, and the two required checks. Requirements changes were reflected in the OpenAPI
+document and the user stories in the same pull request.
+
+\begin{table}[t]
+\caption{Technology Stack}
+\label{tab:stack}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Layer & Technology \\
+\midrule
+Client & Flutter (web, Android), fl\_chart, local\_auth \\
+API & Laravel 12, PHP 8.2, Sanctum tokens, queue \\
+Database & PostgreSQL 17 \\
+AI & Groq (main), OpenRouter (fallback), OpenAI-compatible \\
+Hosting & Docker Compose, Caddy, Cloudflare Tunnel \\
+CI/CD & GitHub Actions, self-hosted deploy runner \\
+Quality & Pest, Larastan, Pint, flutter test \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Evaluation}
+\subsection{Automated tests}
+At the time of writing the backend has 115 feature and unit tests (536 assertions) and the client 77 widget tests,
+all passing on every pull request. They cover role checks (\texttt{403}), validation, audit entries, AI fallback with
+faked providers, redaction, offline queueing, conflict handling and the absence-streak rule.
+
+\subsection{AI integration}
+\textbf{Method.} We wrote 64 synthetic anecdotes, eight per category, in English, Filipino and Taglish, and labeled
+their category and severity by hand before the first run. We also wrote ten learner timelines: five that should
+raise a flag (repeated tardiness, repeated name-calling, a violent incident, signs of abuse, repeated disruption) and
+five that should not (two late arrivals, incidents spread over three months, unrelated minor issues). A command runs
+every item through the production classifier (same prompt, redaction, validation and fallback) without saving
+anything, then applies the flag rule to the predicted labels \cite{sokolova2009measures}.
+
+\textbf{Results.} Table~\ref{tab:ai} summarizes one run on 2026-12-01 with the main provider's model
+(\texttt{qwen/qwen3.8-27b} on Groq); all 86 calls succeeded without fallback. The only category error was an
+ambiguous note about a learner missing class for a quiz bee (labeled \emph{other}, predicted
+\emph{attendance/tardiness}). Severity errors leaned toward \emph{medium} for incidents labeled \emph{low} (recall of
+\emph{low} 0.82, precision of \emph{medium} 0.79), and every \emph{high} case was found, which is the safer direction
+for a guidance tool. Table~\ref{tab:percat} gives the per-category scores. On the timelines, all five learners who
+should be flagged were flagged (two through repeated categories, two through a high-severity incident, one through
+repeated disruption) and none of the five others was, including the learner with three similar incidents spread over
+three months, which the 30-day window correctly ignored.
+
+\begin{table}[t]
+\caption{Per-Category Classification Scores (8 Anecdotes Each)}
+\label{tab:percat}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Category & Precision & Recall & F1 \\
+\midrule
+Attendance / tardiness & 0.89 & 1.00 & 0.94 \\
+Disruptive behavior & 1.00 & 1.00 & 1.00 \\
+Defiance / disrespect & 1.00 & 1.00 & 1.00 \\
+Aggression / bullying & 1.00 & 1.00 & 1.00 \\
+Academic concern & 1.00 & 1.00 & 1.00 \\
+Wellbeing concern & 1.00 & 1.00 & 1.00 \\
+Positive behavior & 1.00 & 1.00 & 1.00 \\
+Other & 1.00 & 0.88 & 0.93 \\
+\midrule
+Macro average & 0.99 & 0.98 & 0.98 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Performance.} Classification runs in a background job, so a teacher never waits for it: the anecdote is saved
+and shown at once with ``analysis pending,'' and the result appears after about 1.3~s on average. When both providers
+fail, the anecdote stays saved and the analysis is retried later; this path is covered by automated tests with faked
+providers.
+
+\begin{table}[t]
+\caption{AI Integration Results (Synthetic Test Sets)}
+\label{tab:ai}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Measure & Target & Result \\
+\midrule
+Category macro F1 (64 anecdotes) & $\ge 0.75$ & 0.98 \\
+Severity macro F1 & reported & 0.88 \\
+Flag precision (10 timelines) & $\ge 0.80$ & 1.00 \\
+Flag recall & $\ge 0.80$ & 1.00 \\
+Latency, mean / p95 & reported & 1.29 s / 2.25 s \\
+Calls failed & reported & 0 of 86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Usability and quality}
+User acceptance testing with at least five target users (advisers, subject teachers, a guidance counselor and an
+administrator) uses the ten-item SUS \cite{brooke1996sus,lewis2018sus}, interpreted with the adjective scale of
+Bangor et al.\ \cite{bangor2009sus}, and a 16-item questionnaire on the ISO/IEC~25010 characteristics
+\cite{iso25010} (functional suitability, performance efficiency, usability, reliability, security).
+Each respondent signs a consent form, is identified only by a code, uses a
+demo account with synthetic data, performs the tasks of their role (for example, taking a roll call offline and
+syncing it, or reviewing a flag), and then answers both questionnaires in an offline form that computes the SUS score
+and the characteristic means. ISO/IEC~25010 means are interpreted on the scale 4.20--5.00 excellent, 3.40--4.19 very
+good, 2.60--3.39 good, 1.80--2.59 fair and 1.00--1.79 poor. Table~\ref{tab:uat} will report the results.
+
+\begin{table}[t]
+\caption{User Acceptance Results (to be completed)}
+\label{tab:uat}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Instrument / characteristic & Target & Mean & Interpretation \\
+\midrule
+SUS (0--100) & $\ge 68$ & -- & -- \\
+Functional suitability & & -- & -- \\
+Performance efficiency & & -- & -- \\
+Usability & & -- & -- \\
+Reliability & & -- & -- \\
+Security & & -- & -- \\
+ISO/IEC 25010 overall & $\ge 3.40$ & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\textbf{[Results to be added after the UAT sessions: mean SUS score and interpretation; mean per characteristic and
+overall; task completion rates.]}
+
+\section{Discussion}
+\textbf{Threats to validity.} The AI results are likely optimistic. The labels were written from the same category
+definitions the model receives, which favors agreement; a counselor who never saw the prompt would label some notes
+differently. The synthetic notes are clearer and longer than real ones, the timelines were deliberately unambiguous,
+and the evaluation is a single run of a single hosted model whose behavior may change when the provider updates or
+retires it. External validity therefore requires re-labeling a sample by a counselor and repeating the evaluation on
+consented, anonymized real anecdotes.
+
+\textbf{Design limitations.} The free hosted providers have daily limits and are suitable only for synthetic data;
+real use should run an open-weight model on the school's server so no learner text leaves the school. The count rule
+also counts positive behavior, so three commendations would raise a flag; it should be excluded or presented as
+recognition. Grouping incidents by similar wording, delta sync of server changes and a permanent domain were not
+implemented.
+
+\textbf{Lessons learned.} Four problems found during development are worth reporting because they generalize.
+(1)~Tests that ran on SQLite locally passed while the same code failed on PostgreSQL in continuous integration,
+because SQLite does not enforce column lengths; running the suite against the production database engine in CI caught
+it before deployment. (2)~Free hosted models were retired or rate-limited without notice during the project, so the
+provider and model list had to be configuration rather than code, and every call had to be logged to notice silent
+failures. (3)~A temporary tunnel address changes whenever the tunnel restarts; letting users enter the server address
+in the phone app, and a script that shows the current address, kept the system usable without a paid domain.
+(4)~Field tests on a phone exposed offline failure modes that unit tests had missed: an empty roll call created by a
+screen that failed to load, an expired token that deleted unsent records, and a stale roll call from a recovered
+phone that silently overwrote a newer one. Each became a test and a design rule: refuse empty saves on the device,
+keep unsent records across a forced sign-out, and let the newest server version win unless the user chooses otherwise.
+
+\textbf{Ethics.} Linking learners in suspected bullying patterns would add inferred sensitive data about minors; we
+recommend teacher-entered ``students involved'' tags with counselor-only, audited review rather than AI inference.
+
+\section{Conclusion and Future Work}
+Anecnotes shows that a small school can centralize attendance and anecdotal records on a free, open-source stack, that
+an LLM wrapped in redaction, logging and fallback can turn free-text anecdotes into countable categories, and that
+explicit, counselor-confirmed rules keep the AI advisory. On synthetic data the classifier and flag rule exceeded
+their targets. Future work: a field evaluation with real, consented data and counselor labels; a local open-weight
+model; excluding positive behavior from the count rule; similar-wording grouping; and a semester-long pilot measuring
+time saved on SF2 and time from first incident to counselor contact.
+
+\section*{Acknowledgment}
+The author thanks the ITSD~85 instructor and the teachers and guidance staff consulted. AI tools were used in this
+work: Claude (Anthropic) assisted with software development, test writing, the synthetic evaluation data and the
+drafting of this paper, under the author's direction and review; and hosted LLMs (Groq, OpenRouter) are the
+classification component evaluated here.
+
+\begin{thebibliography}{99}
+\bibitem{david2019pressures} C. C. David, J. R. G. Albert, and J. F. V. Vizmanos, ``Pressures on public school teachers and implications on quality,'' Philippine Institute for Development Studies, Policy Notes, 2019.
+\bibitem{bowers2021ews} A. J. Bowers, ``Early warning systems and indicators of dropping out of upper secondary school: The emerging role of digital technologies,'' in \emph{OECD Digital Education Outlook 2021}. Paris: OECD Publishing, 2021.
+\bibitem{gilardi2023chatgpt} F. Gilardi, M. Alizadeh, and M. Kubli, ``ChatGPT outperforms crowd workers for text-annotation tasks,'' \emph{Proc. Natl. Acad. Sci. USA}, vol. 120, no. 30, Art. no. e2305016120, 2023.
+\bibitem{wang2023zeroshot} Z. Wang, Y. Pang, and Y. Lin, ``Large language models are zero-shot text classifiers,'' arXiv:2312.01044, 2023.
+\bibitem{bucher2024finetuned} M. J. J. Bucher and M. Martini, ``Fine-tuned `small' LLMs (still) significantly outperform zero-shot generative AI models in text classification,'' arXiv:2406.08660, 2024.
+\bibitem{yan2023ethical} L. Yan \emph{et al.}, ``Practical and ethical challenges of large language models in education: A systematic scoping review,'' arXiv:2303.13379, 2023.
+\bibitem{wang2024llmedu} S. Wang \emph{et al.}, ``Large language models for education: A survey and outlook,'' arXiv:2403.18105, 2024.
+\bibitem{herrera2022tweettaglish} M. Herrera, A. Aich, and N. Parde, ``TweetTaglish: A dataset for investigating Tagalog-English code-switching,'' in \emph{Proc. 13th Language Resources and Evaluation Conf. (LREC)}, 2022.
+\bibitem{ra10173} Republic of the Philippines, \emph{Republic Act No. 10173: Data Privacy Act of 2012}, 2012.
+\bibitem{fielding2000rest} R. T. Fielding, ``Architectural styles and the design of network-based software architectures,'' Ph.D. dissertation, Univ. of California, Irvine, 2000.
+\bibitem{openapi31} OpenAPI Initiative, \emph{OpenAPI Specification v3.1.0}, 2021. [Online]. Available: https://spec.openapis.org/oas/v3.1.0
+\bibitem{qwen2024} Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115, 2024.
+\bibitem{decandia2007dynamo} G. DeCandia \emph{et al.}, ``Dynamo: Amazon's highly available key-value store,'' in \emph{Proc. 21st ACM Symp. Operating Systems Principles (SOSP)}, 2007, pp. 205--220.
+\bibitem{shapiro2011crdt} M. Shapiro, N. Pregui\c{c}a, C. Baquero, and M. Zawirski, ``Conflict-free replicated data types,'' in \emph{Proc. 13th Int. Symp. Stabilization, Safety, and Security of Distributed Systems (SSS)}, 2011, pp. 386--400.
+\bibitem{sokolova2009measures} M. Sokolova and G. Lapalme, ``A systematic analysis of performance measures for classification tasks,'' \emph{Inf. Process. Manage.}, vol. 45, no. 4, pp. 427--437, 2009.
+\bibitem{brooke1996sus} J. Brooke, ``SUS: A `quick and dirty' usability scale,'' in \emph{Usability Evaluation in Industry}, P. W. Jordan \emph{et al.}, Eds. London, U.K.: Taylor \& Francis, 1996, pp. 189--194.
+\bibitem{lewis2018sus} J. R. Lewis, ``The System Usability Scale: Past, present, and future,'' \emph{Int. J. Human--Computer Interaction}, vol. 34, no. 7, pp. 577--590, 2018.
+\bibitem{bangor2009sus} A. Bangor, P. Kortum, and J. Miller, ``Determining what individual SUS scores mean: Adding an adjective rating scale,'' \emph{J. Usability Studies}, vol. 4, no. 3, pp. 114--123, 2009.
+\bibitem{iso25010} \emph{Systems and Software Engineering---Systems and Software Quality Requirements and Evaluation (SQuaRE)---Product Quality Model}, ISO/IEC 25010:2023, 2023.
+\end{thebibliography}
+
+\end{document}
