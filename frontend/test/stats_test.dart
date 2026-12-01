@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +12,8 @@ void main() {
     await tester.tap(find.byKey(const Key('account-menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Statistics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
     await tester.pumpAndSettle();
 
     expect(find.text('2026-11 · Grade 8 - Rizal'), findsOneWidget);
@@ -37,6 +40,8 @@ void sectionFilterTests() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Statistics'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Table'));
+    await tester.pumpAndSettle();
     expect(find.text('attendance tardiness'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('stats-section')));
@@ -44,5 +49,26 @@ void sectionFilterTests() {
     await tester.tap(find.text('Grade 9 - Bonifacio').last);
     await tester.pumpAndSettle();
     expect(find.text('aggression bullying'), findsOneWidget);
+  });
+
+  testWidgets('statistics default to pie charts and switch to bar and line', (tester) async {
+    await tester.pumpWidget(FakeServer(role: 'guidance').app(signedIn: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Statistics'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PieChart), findsWidgets);
+    expect(find.text('attendance tardiness  3'), findsOneWidget); // legend: name and value
+
+    await tester.tap(find.text('Bar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BarChart), findsWidgets);
+    expect(find.text('Grade 8 - Rizal  90%'), findsOneWidget); // attendance rate per section
+
+    await tester.tap(find.text('Line'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LineChart), findsWidgets);
   });
 }

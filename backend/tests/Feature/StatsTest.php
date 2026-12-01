@@ -48,7 +48,8 @@ it('gives guidance counts across all sections', function () {
         ->assertJsonPath('data.attendance.0.absent', 1)
         ->assertJsonPath('data.attendance.0.rate', 0.75)
         ->assertJsonCount(2, 'data.anecdotes')
-        ->assertJsonPath('data.flags', ['pending' => 1, 'confirmed' => 0, 'dismissed' => 0]);
+        ->assertJsonPath('data.flags', ['pending' => 1, 'confirmed' => 0, 'dismissed' => 0])
+        ->assertJsonCount(1, 'data.flags_by_month');
 });
 
 it('limits an adviser to the sections they advise', function () {
