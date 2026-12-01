@@ -19,6 +19,7 @@ Future<(ApiClient, OfflineSync)> offlineClient(FakeServer server) async {
 }
 
 void main() {
+  phoneFeedbackTests();
   editTests();
   exportTests();
   test('normalizes typed server addresses', () {
@@ -185,5 +186,59 @@ void editTests() {
       throwsA(isA<ApiException>()),
     );
     expect(sync.pending, 0);
+  });
+}
+
+void phoneFeedbackTests() {
+  test('roll call: a day never opened online starts empty offline, then shows what this phone queued', () async {
+    final server = FakeServer(adviser: true);
+    final (api, sync) = await offlineClient(server);
+    final repo = AttendanceRepository(api);
+    server.offline = true;
+
+    expect(await repo.forDate(5, DateTime(2026, 11, 30)), isEmpty);
+    await repo.save(sectionId: 5, date: DateTime(2026, 11, 30), period: 'am', statuses: {1: 'late'});
+    final again = await repo.forDate(5, DateTime(2026, 11, 30));
+    expect(again['am']!.statuses, {1: 'late'});
+    expect(again['am']!.windowOpen, isTrue);
+  });
+
+  test('an empty roll call is refused on the phone, not queued', () async {
+    final server = FakeServer(adviser: true);
+    final (api, sync) = await offlineClient(server);
+    server.offline = true;
+
+    await expectLater(
+      AttendanceRepository(api).save(sectionId: 5, date: DateTime(2026, 11, 30), period: 'am', statuses: {}),
+      throwsA(isA<ApiException>()),
+    );
+    expect(sync.pending, 0);
+  });
+
+  test('offline anecdote list: written-on-phone first, then the ones seen online; flagged offline', () async {
+    final server = FakeServer()..anecdotes.add(FakeServer.anecdote(id: '9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b'));
+    final (api, sync) = await offlineClient(server);
+    final repo = AnecdoteRepository(api);
+    await repo.list(); // online: remembered
+
+    server.offline = true;
+    final mine = await repo.create(
+      studentId: 101,
+      occurredAt: DateTime(2026, 11, 30, 9),
+      description: 'Late again.',
+      studentName: 'Dela Cruz, Juan',
+    );
+    final page = await repo.list(query: 'something never searched');
+    expect(page.offline, isTrue);
+    final all = await repo.list(status: 'open');
+    expect(all.items.first.id, mine.id);
+    expect(all.items.first.studentName, 'Dela Cruz, Juan');
+    expect(all.items.map((a) => a.id), contains('9a7c2e11-4b3d-4f8a-9e6b-1c2d3e4f5a6b'));
+    expect((await repo.get(mine.id)).isQueued, isTrue); // openable offline
+
+    server.offline = false;
+    await sync.syncNow();
+    final body = jsonDecode(server.requests.lastWhere((r) => r.method == 'POST').body) as Map;
+    expect(body.keys.where((k) => '$k'.startsWith('_')), isEmpty); // phone-only fields are not sent
   });
 }

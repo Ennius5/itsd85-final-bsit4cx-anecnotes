@@ -172,7 +172,31 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     return found.values.take(20).toList();
   }
 
+  @override
+  List<Map<String, dynamic>> recentAnecdotes() {
+    final byId = <String, Map<String, dynamic>>{};
+    for (final e in _cache.entries) {
+      if (e.key == '/anecdotes' || e.key.startsWith('/anecdotes?')) {
+        for (final a in (e.value['data'] as List? ?? const []).cast<Map<String, dynamic>>()) {
+          byId.putIfAbsent(a['id'] as String, () => a);
+        }
+      }
+    }
+    for (final e in _cache.entries.where((e) => RegExp(r'^/anecdotes/[0-9a-f-]{36}$').hasMatch(e.key))) {
+      final a = e.value['data'] as Map<String, dynamic>?;
+      if (a != null) byId[a['id'] as String] = a; // the opened copy is the most complete (and has offline edits)
+    }
+    return byId.values.toList()
+      ..sort((a, b) => (b['occurred_at'] as String).compareTo(a['occurred_at'] as String));
+  }
+
   // ---------------------------------------------------------------- outbox
+
+  @override
+  List<Map<String, dynamic>> queuedBodies(String path) => [
+    for (final item in _outbox)
+      if (item['path'] == path && (item['method'] ?? 'POST') == 'POST') item['body'] as Map<String, dynamic>,
+  ];
 
   @override
   Future<void> enqueue(String path, Map<String, dynamic> body, {String method = 'POST'}) async {
@@ -195,7 +219,9 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
       while (_outbox.isNotEmpty) {
         final item = _outbox.first;
         final path = item['path'] as String;
-        final body = Map<String, dynamic>.of(item['body'] as Map<String, dynamic>);
+        // Keys starting with "_" are for display on the phone only.
+        final body = Map<String, dynamic>.of(item['body'] as Map<String, dynamic>)
+          ..removeWhere((k, _) => k.startsWith('_'));
         if (path == '/attendance-sessions') body['device_sent_at'] = DateTime.now().toUtc().toIso8601String();
         try {
           await api.send(item['method'] as String? ?? 'POST', path, body);

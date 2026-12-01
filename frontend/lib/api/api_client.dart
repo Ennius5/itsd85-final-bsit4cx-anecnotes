@@ -44,6 +44,12 @@ abstract class OfflineSupport {
   void remember(String key, Map<String, dynamic> data);
   Future<void> enqueue(String path, Map<String, dynamic> body, {String method = 'POST'});
   List<Map<String, dynamic>> searchStudents(String query);
+
+  /// Bodies of queued POSTs to [path], oldest first (records made on this phone, not yet on the server).
+  List<Map<String, dynamic>> queuedBodies(String path);
+
+  /// Anecdotes seen while online (list pages and opened ones), newest first.
+  List<Map<String, dynamic>> recentAnecdotes();
   Future<void> clearData();
 }
 

@@ -25,6 +25,7 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
   Timer? _debounce;
   String? _status = 'open';
   int _page = 0;
+  bool _offline = false;
   bool _hasMore = true;
   bool _loading = false;
   String? _error;
@@ -60,6 +61,7 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
       final page = await AppScope.of(context).anecdotes.list(page: _page + 1, query: _search.text.trim(), status: _status);
       setState(() {
         _items.addAll(page.items);
+        _offline = page.offline;
         _page = page.currentPage;
         _hasMore = page.hasMore;
         _total = page.total;
@@ -165,18 +167,31 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
         ),
       ]);
     }
-    if (_items.isEmpty && !_loading) {
+    if (_items.isEmpty && !_loading && !_offline) {
       return ListView(children: const [
         Padding(padding: EdgeInsets.all(24), child: Text('No anecdotes yet. Tap + Anecdote to write one.', textAlign: TextAlign.center)),
       ]);
     }
 
     final fmt = DateFormat('MMM d, h:mm a');
+    final banner = _offline ? 1 : 0;
     return ListView.separated(
       padding: const EdgeInsets.only(bottom: 88),
-      itemCount: _items.length + 1,
+      itemCount: _items.length + 1 + banner,
       separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, i) {
+      itemBuilder: (context, index) {
+        if (banner == 1 && index == 0) {
+          return MaterialBanner(
+            key: const Key('offline-banner'),
+            leading: const Icon(Icons.cloud_off),
+            content: const Text(
+              'You are offline. Showing anecdotes written on this phone and the ones you last loaded. '
+              'Others may be missing until you connect.',
+            ),
+            actions: [TextButton(onPressed: _reload, child: const Text('Retry'))],
+          );
+        }
+        final i = index - banner;
         if (i == _items.length) {
           if (_loading) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
           if (_hasMore) return TextButton(onPressed: _loadMore, child: const Text('Load more'));
@@ -195,7 +210,10 @@ class _AnecdoteListScreenState extends State<AnecdoteListScreen> {
                 [fmt.format(a.occurredAt), if (a.section != null) a.section!, if (a.location != null) a.location!].join(' · '),
                 style: const TextStyle(fontSize: 12),
               ),
-              CategoryChip(anecdote: a),
+              if (a.isQueued)
+                const Text('Waiting to sync', style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic))
+              else
+                CategoryChip(anecdote: a),
             ],
           ),
           trailing: a.isOpen ? null : const Icon(Icons.check_circle, color: Colors.green),

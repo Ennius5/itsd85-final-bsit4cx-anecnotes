@@ -157,7 +157,10 @@ class Anecdote {
 }
 
 class Paged<T> {
-  Paged(this.items, this.currentPage, this.lastPage, this.total);
+  Paged(this.items, this.currentPage, this.lastPage, this.total, {this.offline = false});
+
+  /// Built from what is saved on this phone; other records may be missing.
+  final bool offline;
 
   final List<T> items;
   final int currentPage;
