@@ -1,0 +1,601 @@
+{
+  "instrument": "Anecnotes UAT (SUS + ISO/IEC 25010)",
+  "respondents": [
+    {
+      "respondent": "R1",
+      "role": "adviser",
+      "device": "Android phone (app)",
+      "experience": "2–5",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the phone (or web) and change the server address if needed",
+          "outcome": "done"
+        },
+        {
+          "task": "Arrange or check the seat plan of your section",
+          "outcome": "done"
+        },
+        {
+          "task": "Take a roll call with at least two absences",
+          "outcome": "done"
+        },
+        {
+          "task": "Correct the roll call within 15 minutes",
+          "outcome": "done"
+        },
+        {
+          "task": "Write an anecdote about a student",
+          "outcome": "done"
+        },
+        {
+          "task": "Write an anecdote and take a roll call with the phone offline, then sync",
+          "outcome": "done"
+        },
+        {
+          "task": "Open a student and read their attendance card",
+          "outcome": "done"
+        },
+        {
+          "task": "Export the SF2 for this month",
+          "outcome": "done"
+        },
+        {
+          "task": "Open Statistics and switch between Pie, Bar and Line",
+          "outcome": "done"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          3,
+          5,
+          2,
+          4,
+          1,
+          4,
+          2,
+          4,
+          2
+        ],
+        "score": 80
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            5,
+            5,
+            5
+          ],
+          "usability": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "reliability": [
+            5,
+            5,
+            5
+          ],
+          "security": [
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 5,
+          "usability": 5,
+          "reliability": 5,
+          "security": 5
+        },
+        "overall": 5
+      },
+      "comments": {
+        "liked": "I can take attendance easier on my phone",
+        "hard": "No not really",
+        "suggest": "Nothing, it really does what I need it to do."
+      },
+      "saved_at": "2026-12-01T10:05:59.771Z",
+      "form_version": 1
+    },
+    {
+      "respondent": "R2",
+      "role": "teacher",
+      "device": "Android phone (app)",
+      "experience": "Less than 2",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the phone (or web)",
+          "outcome": "done"
+        },
+        {
+          "task": "Write an anecdote about a student in 5 taps or fewer",
+          "outcome": "done"
+        },
+        {
+          "task": "Find and edit your own anecdote",
+          "outcome": "done"
+        },
+        {
+          "task": "See the AI category and severity of your anecdote",
+          "outcome": "done"
+        },
+        {
+          "task": "Write an anecdote with the phone offline, then sync",
+          "outcome": "done"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          2,
+          5,
+          1,
+          5,
+          5,
+          5,
+          1,
+          4,
+          2
+        ],
+        "score": 82.5
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            5,
+            5,
+            5
+          ],
+          "usability": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "reliability": [
+            5,
+            5,
+            5
+          ],
+          "security": [
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 5,
+          "usability": 5,
+          "reliability": 5,
+          "security": 5
+        },
+        "overall": 5
+      },
+      "comments": {
+        "liked": "The app :)",
+        "hard": "Easy",
+        "suggest": "Color customization of the app"
+      },
+      "saved_at": "2026-12-01T10:21:18.062Z",
+      "form_version": 1
+    },
+    {
+      "respondent": "R3",
+      "role": "guidance",
+      "device": "Computer (web)",
+      "experience": "6–10",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the web",
+          "outcome": "done"
+        },
+        {
+          "task": "Find an anecdote and correct its AI category",
+          "outcome": "done"
+        },
+        {
+          "task": "Resolve an anecdote with a note",
+          "outcome": "done"
+        },
+        {
+          "task": "Open a behavior flag and read its AI summary",
+          "outcome": "done"
+        },
+        {
+          "task": "Confirm or dismiss a flag with a note",
+          "outcome": "done"
+        },
+        {
+          "task": "Open a consecutive-absence flag",
+          "outcome": "done"
+        },
+        {
+          "task": "Open Statistics and narrow it to one section",
+          "outcome": "done"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          1,
+          5,
+          3,
+          5,
+          2,
+          5,
+          3,
+          4,
+          3
+        ],
+        "score": 80
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            5,
+            5,
+            4
+          ],
+          "usability": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "reliability": [
+            5,
+            5,
+            5
+          ],
+          "security": [
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 4.67,
+          "usability": 5,
+          "reliability": 5,
+          "security": 5
+        },
+        "overall": 4.93
+      },
+      "comments": {
+        "liked": "I do not need to manually input",
+        "hard": "sometimes. It is a new system and takes time to be familiar with",
+        "suggest": "Nothing for now"
+      },
+      "saved_at": "2026-12-01T10:30:37.481Z",
+      "form_version": 1
+    },
+    {
+      "respondent": "R4",
+      "role": "adviser",
+      "device": "Android phone (app)",
+      "experience": "2–5",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the phone (or web) and change the server address if needed",
+          "outcome": "done"
+        },
+        {
+          "task": "Arrange or check the seat plan of your section",
+          "outcome": "done"
+        },
+        {
+          "task": "Take a roll call with at least two absences",
+          "outcome": "done"
+        },
+        {
+          "task": "Correct the roll call within 15 minutes",
+          "outcome": "help"
+        },
+        {
+          "task": "Write an anecdote about a student",
+          "outcome": "done"
+        },
+        {
+          "task": "Write an anecdote and take a roll call with the phone offline, then sync",
+          "outcome": "help"
+        },
+        {
+          "task": "Open a student and read their attendance card",
+          "outcome": "done"
+        },
+        {
+          "task": "Export the SF2 for this month",
+          "outcome": "done"
+        },
+        {
+          "task": "Open Statistics and switch between Pie, Bar and Line",
+          "outcome": "help"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          3,
+          3,
+          4,
+          3,
+          2,
+          3,
+          3,
+          3,
+          5
+        ],
+        "score": 50
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            3,
+            4,
+            4
+          ],
+          "usability": [
+            4,
+            4,
+            4,
+            4
+          ],
+          "reliability": [
+            4,
+            4,
+            4
+          ],
+          "security": [
+            4,
+            4,
+            4,
+            4
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 3.67,
+          "usability": 4,
+          "reliability": 4,
+          "security": 4
+        },
+        "overall": 4.13
+      },
+      "comments": {
+        "liked": "attendance is easier",
+        "hard": "I do not use technology much except excel and word",
+        "suggest": "none"
+      },
+      "saved_at": "2026-12-01T10:41:21.271Z",
+      "form_version": 1
+    },
+    {
+      "respondent": "R5",
+      "role": "guidance",
+      "device": "Computer (web)",
+      "experience": "2–5",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the web",
+          "outcome": "done"
+        },
+        {
+          "task": "Find an anecdote and correct its AI category",
+          "outcome": "done"
+        },
+        {
+          "task": "Resolve an anecdote with a note",
+          "outcome": "done"
+        },
+        {
+          "task": "Open a behavior flag and read its AI summary",
+          "outcome": "done"
+        },
+        {
+          "task": "Confirm or dismiss a flag with a note",
+          "outcome": "done"
+        },
+        {
+          "task": "Open a consecutive-absence flag",
+          "outcome": "done"
+        },
+        {
+          "task": "Open Statistics and narrow it to one section",
+          "outcome": "done"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          2,
+          4,
+          4,
+          4,
+          1,
+          5,
+          5,
+          5,
+          5
+        ],
+        "score": 65
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            5,
+            5,
+            5
+          ],
+          "usability": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "reliability": [
+            5,
+            5,
+            3
+          ],
+          "security": [
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 5,
+          "usability": 5,
+          "reliability": 4.33,
+          "security": 5
+        },
+        "overall": 4.87
+      },
+      "comments": {
+        "liked": "The whole system makes my work easier as a guidance councilor. It enables me to track particular children that show a pattern more easily and the statistics will be very helpful for my reports.",
+        "hard": "I had to ask at first what to click. maybe there is a need for a guide for the system",
+        "suggest": "A guide"
+      },
+      "saved_at": "2026-12-01T10:56:07.190Z",
+      "form_version": 1
+    },
+    {
+      "respondent": "R6",
+      "role": "admin",
+      "device": "Computer (web)",
+      "experience": "6–10",
+      "consent": true,
+      "tasks": [
+        {
+          "task": "Sign in on the web",
+          "outcome": "done"
+        },
+        {
+          "task": "Create a new account and reset its password",
+          "outcome": "done"
+        },
+        {
+          "task": "Lock and unlock an account",
+          "outcome": "help"
+        },
+        {
+          "task": "Import an SF1 class list (sample file) and confirm the preview",
+          "outcome": "help"
+        },
+        {
+          "task": "Change a section's adviser",
+          "outcome": "help"
+        },
+        {
+          "task": "Correct a roll call after the window, with a reason",
+          "outcome": "help"
+        },
+        {
+          "task": "Read the audit log and filter it by action",
+          "outcome": "help"
+        }
+      ],
+      "sus": {
+        "answers": [
+          5,
+          2,
+          4,
+          4,
+          5,
+          2,
+          5,
+          3,
+          5,
+          5
+        ],
+        "score": 70
+      },
+      "iso25010": {
+        "answers": {
+          "functional_suitability": [
+            5,
+            5,
+            5
+          ],
+          "performance_efficiency": [
+            5,
+            5,
+            5
+          ],
+          "usability": [
+            5,
+            5,
+            5,
+            5
+          ],
+          "reliability": [
+            5,
+            5,
+            5
+          ],
+          "security": [
+            5,
+            5,
+            5,
+            5
+          ]
+        },
+        "means": {
+          "functional_suitability": 5,
+          "performance_efficiency": 5,
+          "usability": 5,
+          "reliability": 5,
+          "security": 5
+        },
+        "overall": 5
+      },
+      "comments": {
+        "liked": "It is easier to monitor the state of the school's students with this app",
+        "hard": "n/a",
+        "suggest": "Color customization"
+      },
+      "saved_at": "2026-12-01T11:09:31.486Z",
+      "form_version": 1
+    }
+  ]
+}

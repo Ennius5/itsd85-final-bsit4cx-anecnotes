@@ -29,8 +29,9 @@ anecdote, or three school days absent in a row) that a counselor confirms or dis
 explicit conflict resolution in which the newest server version wins by default. On 64 hand-labeled synthetic
 anecdotes in English, Filipino and Taglish, the classifier reached a category macro F1 of 0.98 and a severity macro
 F1 of 0.88; applied to 10 simulated learner timelines, the flag rule had a precision and recall of 1.00, with a mean
-latency of 1.29~s per classification. We discuss why these results are likely optimistic and what a field evaluation
-must add.
+latency of 1.29~s per classification. In acceptance testing with six target users covering all roles, the system
+scored a mean SUS of 71.3 and an ISO/IEC~25010 mean of 4.82 (excellent). We discuss why these results are likely
+optimistic and what a field evaluation must add.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -406,28 +407,31 @@ Each respondent signs a consent form, is identified only by a code, uses a
 demo account with synthetic data, performs the tasks of their role (for example, taking a roll call offline and
 syncing it, or reviewing a flag), and then answers both questionnaires in an offline form that computes the SUS score
 and the characteristic means. ISO/IEC~25010 means are interpreted on the scale 4.20--5.00 excellent, 3.40--4.19 very
-good, 2.60--3.39 good, 1.80--2.59 fair and 1.00--1.79 poor. Table~\ref{tab:uat} will report the results.
+good, 2.60--3.39 good, 1.80--2.59 fair and 1.00--1.79 poor. Table~\ref{tab:uat} reports the results.
+Six target users took part: two advisers and a subject teacher on the Android app, and two guidance counselors and an
+administrator on the web. All 44 tasks were completed, 36 (82\%) without help; the 8 assisted tasks came from an
+adviser who rarely uses technology and from the administrator. Both targets were met. Respondents valued easier
+attendance on the phone and not compiling records by hand; two asked for a built-in guide.
 
 \begin{table}[t]
-\caption{User Acceptance Results (to be completed)}
+\caption{User Acceptance Results ($n = 6$)}
 \label{tab:uat}
 \centering
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Instrument / characteristic & Target & Mean & Interpretation \\
 \midrule
-SUS (0--100) & $\ge 68$ & -- & -- \\
-Functional suitability & & -- & -- \\
-Performance efficiency & & -- & -- \\
-Usability & & -- & -- \\
-Reliability & & -- & -- \\
-Security & & -- & -- \\
-ISO/IEC 25010 overall & $\ge 3.40$ & -- & -- \\
+SUS (0--100) & $\ge 68$ & 71.3 & good \\
+Functional suitability & & 5.00 & excellent \\
+Performance efficiency & & 4.72 & excellent \\
+Usability & & 4.83 & excellent \\
+Reliability & & 4.72 & excellent \\
+Security & & 4.83 & excellent \\
+ISO/IEC 25010 overall & $\ge 3.40$ & 4.82 & excellent \\
 \bottomrule
 \end{tabular}
 \end{table}
-\textbf{[Results to be added after the UAT sessions: mean SUS score and interpretation; mean per characteristic and
-overall; task completion rates.]}
+
 
 \section{Discussion}
 \textbf{Threats to validity.} The AI results are likely optimistic. The labels were written from the same category
@@ -435,7 +439,10 @@ definitions the model receives, which favors agreement; a counselor who never sa
 differently. The synthetic notes are clearer and longer than real ones, the timelines were deliberately unambiguous,
 and the evaluation is a single run of a single hosted model whose behavior may change when the provider updates or
 retires it. External validity therefore requires re-labeling a sample by a counselor and repeating the evaluation on
-consented, anonymized real anecdotes.
+consented, anonymized real anecdotes. The acceptance test is likewise limited: six purposively chosen respondents,
+one facilitated session each with synthetic data, a likely social-desirability bias toward the developer, and a
+ceiling effect in the quality ratings. Its SUS spread (50 to 82.5) shows that less technology-confident users need
+more support, which the requested in-app guide would address.
 
 \textbf{Design limitations.} The free hosted providers have daily limits and are suitable only for synthetic data;
 real use should run an open-weight model on the school's server so no learner text leaves the school. The count rule
