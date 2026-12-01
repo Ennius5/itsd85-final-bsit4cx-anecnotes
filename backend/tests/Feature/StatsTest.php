@@ -68,3 +68,23 @@ it('shows a teacher who advises nothing an empty dashboard', function () {
         ->assertJsonCount(0, 'data.anecdotes')
         ->assertJsonPath('data.flags.pending', 0);
 });
+
+it('ranks the most common categories of the last 30 days and filters by section', function () {
+    $this->travelTo('2026-11-30 09:00:00');
+    Sanctum::actingAs(User::factory()->guidance()->create());
+
+    $this->getJson('/api/v1/stats')->assertOk()
+        ->assertJsonCount(2, 'data.sections')
+        ->assertJsonCount(2, 'data.top_categories')
+        ->assertJsonPath('data.section_id', null);
+
+    $this->getJson("/api/v1/stats?section_id={$this->section->id}")->assertOk()
+        ->assertJsonPath('data.top_categories', [['category' => 'bullying', 'count' => 1]])
+        ->assertJsonPath('data.section_id', $this->section->id);
+});
+
+it('refuses a section the adviser does not advise', function () {
+    Sanctum::actingAs($this->adviser);
+
+    $this->getJson("/api/v1/stats?section_id={$this->other->id}")->assertForbidden();
+});
