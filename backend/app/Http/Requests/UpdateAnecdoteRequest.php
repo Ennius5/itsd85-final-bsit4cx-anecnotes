@@ -26,6 +26,11 @@ class UpdateAnecdoteRequest extends FormRequest
             'category_override' => ['sometimes', 'nullable', Rule::enum(Category::class)],
             /** Human correction of the AI severity. Null clears it. */
             'severity_override' => ['sometimes', 'nullable', Rule::enum(Severity::class)],
+            /** For edits queued offline: the anecdote's `updated_at` the edit was based on. If the anecdote changed
+             * since, the server answers `409` with the current version instead of overwriting it. */
+            'base_updated_at' => ['sometimes', 'date'],
+            /** Apply anyway after the user chose their version in the conflict screen (audit-logged). */
+            'force' => ['sometimes', 'boolean'],
         ];
     }
 

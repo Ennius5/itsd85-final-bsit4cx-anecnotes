@@ -20,11 +20,16 @@ Uri defaultBaseUri() {
 
 /// Error returned by the API: `{ "message": "...", "errors": { "field": ["..."] } }`.
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message, [this.errors = const {}]);
+  ApiException(this.statusCode, this.message, [this.errors = const {}, this.body]);
 
   final int statusCode;
   final String message;
   final Map<String, List<String>> errors;
+
+  /// The whole error response, e.g. the server's current version in a `409` sync conflict.
+  final Map<String, dynamic>? body;
+
+  bool get isConflict => statusCode == 409;
 
   bool get isUnauthenticated => statusCode == 401;
   bool get isNetworkError => statusCode == 0;
@@ -99,19 +104,22 @@ class ApiClient {
 
   /// Like [postOrQueue] for any method. [offlineResult] may return null when there is nothing to show offline
   /// (then the network error is thrown and nothing is queued).
+  ///
+  /// [queuedExtras] are added only to the queued copy, e.g. the version an offline edit was based on.
   Future<Map<String, dynamic>> sendOrQueue(
     String method,
     String path,
     Map<String, dynamic> body,
-    Map<String, dynamic>? Function() offlineResult,
-  ) async {
+    Map<String, dynamic>? Function() offlineResult, {
+    Map<String, dynamic> queuedExtras = const {},
+  }) async {
     try {
       return await send(method, path, body);
     } on ApiException catch (e) {
       if (!e.isNetworkError || offline == null) rethrow;
       final result = offlineResult();
       if (result == null) rethrow;
-      await offline!.enqueue(path, body, method: method);
+      await offline!.enqueue(path, {...body, ...queuedExtras}, method: method);
       return result;
     }
   }
@@ -198,6 +206,7 @@ class ApiClient {
       response.statusCode,
       (map['message'] as String?) ?? 'Something went wrong (HTTP ${response.statusCode}).',
       errors,
+      map,
     );
     if (error.isUnauthenticated && token != null) onUnauthenticated?.call();
     throw error;

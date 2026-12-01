@@ -153,3 +153,20 @@ it('lists a section\'s roll calls for the adviser and guidance, not other teache
     Sanctum::actingAs(User::factory()->create());
     $this->getJson("/api/v1/attendance-sessions?section_id={$this->section->id}")->assertForbidden();
 });
+
+it('refuses a stale roll call from a phone found days later, with the current version', function () {
+    Sanctum::actingAs($this->adviser);
+    $this->travelTo('2026-11-30 07:30:00');
+    $this->postJson('/api/v1/attendance-sessions', rollCall($this, 'present', '2026-11-30T07:30:00+00:00'))->assertCreated();
+
+    // The lost phone took this roll call at 07:00 with another id and syncs five days later.
+    $this->travelTo('2026-12-05 08:00:00');
+    $stale = ['id' => (string) Str::uuid(), 'device_sent_at' => '2026-12-05T08:00:00+00:00'] + rollCall($this, 'absent', '2026-11-30T07:00:00+00:00');
+    $this->postJson('/api/v1/attendance-sessions', $stale)
+        ->assertStatus(409)
+        ->assertJsonPath('current.records.0.status', 'present');
+
+    // Choosing the phone version does not get around the closed window for an adviser.
+    $this->postJson('/api/v1/attendance-sessions', $stale + ['force' => true])->assertForbidden();
+    expect(AttendanceRecord::sole()->status)->toBe('present');
+});

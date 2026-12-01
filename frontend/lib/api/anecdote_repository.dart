@@ -96,22 +96,37 @@ class AnecdoteRepository {
   }
 
   /// Offline on Android: queued, and the saved copy of the anecdote is updated so it shows the change.
-  Future<Anecdote> update(String id, Map<String, dynamic> changes) async => Anecdote.fromJson(
-    (await _api.sendOrQueue('PATCH', '/anecdotes/$id', changes, () => _changedOffline(id, changes)))['data']
-        as Map<String, dynamic>,
-  );
+  Future<Anecdote> update(String id, Map<String, dynamic> changes) async {
+    final base = _baseVersion(id);
+    final j = await _api.sendOrQueue(
+      'PATCH',
+      '/anecdotes/$id',
+      changes,
+      () => _changedOffline(id, changes),
+      queuedExtras: {'base_updated_at': ?base},
+    );
+    return Anecdote.fromJson(j['data'] as Map<String, dynamic>);
+  }
+
+  /// The `updated_at` of the copy saved on this phone: what an offline edit is based on.
+  String? _baseVersion(String id) => (_api.offline?.cached('/anecdotes/$id')?['data'] as Map?)?['updated_at'] as String?;
 
   Future<void> delete(String id) => _api.delete('/anecdotes/$id');
 
   Future<Anecdote> resolve(String id, String note) async {
     final body = {'resolution_note': note};
-    final j = await _api.sendOrQueue('POST', '/anecdotes/$id/resolve', body, () {
-      return _changedOffline(id, {
+    final base = _baseVersion(id);
+    final j = await _api.sendOrQueue(
+      'POST',
+      '/anecdotes/$id/resolve',
+      body,
+      () => _changedOffline(id, {
         'status': 'resolved',
         'resolution_note': note,
         'resolved_at': DateTime.now().toUtc().toIso8601String(),
-      });
-    });
+      }),
+      queuedExtras: {'base_updated_at': ?base},
+    );
     return Anecdote.fromJson(j['data'] as Map<String, dynamic>);
   }
 

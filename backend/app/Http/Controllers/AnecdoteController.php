@@ -15,10 +15,13 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Flags\FlagDetector;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -135,7 +138,8 @@ class AnecdoteController extends Controller
     public function update(UpdateAnecdoteRequest $request, Anecdote $anecdote): AnecdoteResource
     {
         Gate::authorize('update', $anecdote);
-        $data = $request->validated();
+        $this->checkVersion($request, $anecdote);
+        $data = Arr::except($request->validated(), ['base_updated_at', 'force']);
 
         $editsText = array_intersect(array_keys($data), UpdateAnecdoteRequest::textFields()) !== [];
         if ($editsText) {
@@ -180,7 +184,13 @@ class AnecdoteController extends Controller
         Gate::authorize('resolve', $anecdote);
         $data = $request->validate([
             'resolution_note' => ['required', 'string', 'min:5', 'max:2000'],
+            /** For edits queued offline: the anecdote's `updated_at` the edit was based on. If the anecdote changed
+             * since, the server answers `409` with the current version instead of overwriting it. */
+            'base_updated_at' => ['sometimes', 'date'],
+            /** Apply anyway after the user chose their version in the conflict screen (audit-logged). */
+            'force' => ['sometimes', 'boolean'],
         ]);
+        $this->checkVersion($request, $anecdote);
 
         $anecdote->forceFill([
             'status' => 'resolved',
@@ -191,6 +201,28 @@ class AnecdoteController extends Controller
         AuditLog::record('resolved', $anecdote, ['status' => 'open'], ['status' => 'resolved']);
 
         return new AnecdoteResource($anecdote->load(self::WITH));
+    }
+
+    /**
+     * Offline sync: refuse an edit based on an older version, unless the user chose to override (audit-logged).
+     * The newest version on the server is the source of truth by default.
+     */
+    private function checkVersion(Request $request, Anecdote $anecdote): void
+    {
+        $base = $request->input('base_updated_at');
+        if (! is_string($base) || $anecdote->updated_at === null) {
+            return;
+        }
+        if ($anecdote->updated_at->lessThanOrEqualTo(Carbon::parse($base)->addSecond()->startOfSecond())) {
+            return; // not changed since the phone loaded it
+        }
+        if (! $request->boolean('force')) {
+            throw new HttpResponseException(response()->json([
+                'message' => 'This anecdote was changed on the server after this phone saved its edit.',
+                'current' => (new AnecdoteResource($anecdote->load(self::WITH)))->resolve($request),
+            ], 409));
+        }
+        AuditLog::record('sync_conflict_overridden', $anecdote, ['updated_at' => $anecdote->updated_at->toIso8601String()], ['base_updated_at' => $base]);
     }
 
     /**

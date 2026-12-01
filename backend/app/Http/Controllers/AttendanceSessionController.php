@@ -68,6 +68,8 @@ class AttendanceSessionController extends Controller
             /** The phone's clock when this request was actually sent. Differs from `device_time` for a roll call
              * queued offline; the clock-skew check uses it so a late sync is not mistaken for a wrong clock. */
             'device_sent_at' => ['sometimes', 'date'],
+            /** Apply anyway after the user chose their version in the conflict screen (window rules still apply). */
+            'force' => ['sometimes', 'boolean'],
             /** Required for admin edits after the correction window. */
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'records' => ['required', 'array', 'min:1'],
@@ -124,7 +126,19 @@ class AttendanceSessionController extends Controller
             return (new AttendanceSessionResource($session->load(['records', 'takenBy'])))->response()->setStatusCode(201);
         }
 
-        $windowOpen = $deviceTime->lessThanOrEqualTo($session->edit_window_ends_at);
+        // Offline sync: a save taken before the latest save of this roll call (for example from a phone that was lost
+        // while the teacher re-took it online) is stale. The newest version wins unless the user chose theirs in the
+        // conflict screen; then the window is judged by when it was sent, so "force" never bypasses it.
+        $latest = $session->records()->max('device_updated_at');
+        $stale = $deviceTime->lessThan(CarbonImmutable::parse($latest ?? $session->device_started_at));
+        if ($stale && ! $request->boolean('force')) {
+            return response()->json([
+                'message' => 'This roll call was changed after this phone took it.',
+                'current' => (new AttendanceSessionResource($session->load(['records', 'takenBy'])))->resolve($request),
+            ], 409);
+        }
+
+        $windowOpen = ($stale ? $sentAt : $deviceTime)->lessThanOrEqualTo($session->edit_window_ends_at);
         if (! $isAdmin && ! $windowOpen) {
             abort(403, 'The 15-minute correction window for this roll call has closed. Ask an admin to change it.');
         }

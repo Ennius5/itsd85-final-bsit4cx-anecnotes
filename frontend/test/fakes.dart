@@ -191,6 +191,9 @@ class FakeServer {
   /// Simulates no connection: every request fails like a dropped network.
   bool offline = false;
 
+  /// Path (without /api/v1) -> the server's newer version, answered with 409 until the request has `force`.
+  final conflictOn = <String, Map<String, dynamic>>{};
+
   /// Offline mode for tests that use [offlineApp].
   final localStore = MemoryLocalStore();
   OfflineSync? sync;
@@ -198,6 +201,12 @@ class FakeServer {
   late final client = MockClient((request) async {
     if (offline) throw http.ClientException('No route to host');
     requests.add(request);
+    // Sync conflict: the server has a newer version of this record (unless the user forced theirs).
+    final newer = conflictOn[request.url.path.replaceFirst('/api/v1', '')];
+    if (newer != null && request.method != 'GET' && !request.body.contains('"force":true')) {
+      return http.Response(jsonEncode({'message': 'Changed on the server.', 'current': newer}), 409,
+          headers: {'content-type': 'application/json'});
+    }
     if (request.url.path == '/api/health') {
       return http.Response(jsonEncode({'status': 'ok', 'commit': 'abc'}), 200, headers: {'content-type': 'application/json'});
     }

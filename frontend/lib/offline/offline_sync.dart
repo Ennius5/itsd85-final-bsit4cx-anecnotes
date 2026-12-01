@@ -55,6 +55,10 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
   static const _kCache = 'anecnotes_cache';
   static const _kOutbox = 'anecnotes_outbox';
   static const _kLastSync = 'anecnotes_last_sync';
+  static const _kConflicts = 'anecnotes_conflicts';
+
+  /// Unsent records older than this are shown for review before they are sent (e.g. a phone found after days).
+  static const staleAfter = Duration(days: 3);
   static const _maxCached = 150;
   static final _cacheable = RegExp(
     r'^/(auth/me|sections(/\d+)?|attendance-sessions|students(/\d+)?|anecdotes(/[0-9a-f-]{36})?)$',
@@ -62,6 +66,11 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
 
   final _cache = <String, Map<String, dynamic>>{};
   final _outbox = <Map<String, dynamic>>[];
+
+  /// Queued items the server held back because the record changed there since; each is
+  /// `{item: <queued item>, server: <current server version>}` and waits for the user's choice.
+  final conflicts = <Map<String, dynamic>>[];
+  bool _staleApproved = false;
 
   /// Queued items the server refused (for example a roll call after the correction window), with its reason.
   final failures = <String>[];
@@ -82,6 +91,8 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     }
     final outbox = await _read(_kOutbox);
     if (outbox != null) _outbox.addAll((jsonDecode(outbox) as List).cast<Map<String, dynamic>>());
+    final conflicts = await _read(_kConflicts);
+    if (conflicts != null) this.conflicts.addAll((jsonDecode(conflicts) as List).cast<Map<String, dynamic>>());
     final last = await _read(_kLastSync);
     if (last != null) lastSync = DateTime.tryParse(last);
 
@@ -210,9 +221,36 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     notifyListeners();
   }
 
-  /// Sends the queue in order. Stops at the first network error; a refused item is dropped and listed in [failures].
+  /// When the oldest unsent record is older than [staleAfter]; it is not sent until the user reviews it.
+  DateTime? get oldestQueued =>
+      _outbox.isEmpty ? null : DateTime.tryParse(_outbox.first['queued_at'] as String? ?? '')?.toLocal();
+
+  bool get needsStaleReview {
+    final oldest = oldestQueued;
+    return !_staleApproved && oldest != null && DateTime.now().difference(oldest) > staleAfter;
+  }
+
+  /// The user chose to send old unsent records.
+  Future<void> approveStale() async {
+    _staleApproved = true;
+    await syncNow();
+  }
+
+  /// The user chose to drop all unsent records (the server's data stays as it is).
+  Future<void> discardQueue() async {
+    _outbox.clear();
+    await store.write(_kOutbox, jsonEncode(_outbox));
+    notifyListeners();
+  }
+
+  /// Sends the queue in order. Stops at the first network error; a refused item is dropped and listed in [failures];
+  /// a conflict (`409`) is set aside in [conflicts] for the user to decide.
   Future<void> syncNow() async {
     if (syncing) return;
+    if (needsStaleReview) {
+      notifyListeners();
+      return;
+    }
     syncing = true;
     notifyListeners();
     try {
@@ -224,15 +262,22 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
           ..removeWhere((k, _) => k.startsWith('_'));
         if (path == '/attendance-sessions') body['device_sent_at'] = DateTime.now().toUtc().toIso8601String();
         try {
-          await api.send(item['method'] as String? ?? 'POST', path, body);
+          final j = await api.send(item['method'] as String? ?? 'POST', path, body);
+          _afterSent(path, j);
         } on ApiException catch (e) {
           if (e.isNetworkError) break;
-          failures.add('${_describe(path)} from ${item['queued_at']}: ${e.message}');
+          if (e.isConflict) {
+            conflicts.add({'item': item, 'server': e.body?['current']});
+            await store.write(_kConflicts, jsonEncode(conflicts));
+          } else {
+            failures.add('${_describe(path)} from ${item['queued_at']}: ${e.message}');
+          }
         }
         _outbox.removeAt(0);
         await store.write(_kOutbox, jsonEncode(_outbox));
       }
       if (_outbox.isEmpty) {
+        _staleApproved = false;
         lastSync = DateTime.now();
         await store.write(_kLastSync, lastSync!.toIso8601String());
       }
@@ -257,6 +302,45 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     return null;
   }
 
+  /// After an anecdote edit reached the server: later queued edits of it are now based on this version, and the
+  /// phone's copy is replaced by the server's.
+  void _afterSent(String path, Map<String, dynamic> response) {
+    final data = response['data'];
+    final m = RegExp(r'^/anecdotes/([0-9a-f-]{36})').firstMatch(path);
+    if (m == null || data is! Map<String, dynamic>) return;
+    for (final item in _outbox) {
+      final body = item['body'] as Map<String, dynamic>;
+      if ((item['path'] as String).startsWith('/anecdotes/${m.group(1)}') && body.containsKey('base_updated_at')) {
+        body['base_updated_at'] = data['updated_at'];
+      }
+    }
+    remember('/anecdotes/${m.group(1)}', {'data': data});
+  }
+
+  /// The user's decision on conflict [index]: keep the server's version (nothing is sent), or send [body] (the
+  /// phone's version, or a per-field merge) with `force`. The server still checks permissions and the correction
+  /// window; its refusal is thrown and the conflict stays.
+  Future<void> resolveConflict(int index, {required bool keepServer, Map<String, dynamic>? body}) async {
+    final conflict = conflicts[index];
+    final item = conflict['item'] as Map<String, dynamic>;
+    final path = item['path'] as String;
+    if (keepServer) {
+      final server = conflict['server'];
+      final m = RegExp(r'^/anecdotes/([0-9a-f-]{36})').firstMatch(path);
+      if (m != null && server is Map<String, dynamic>) remember('/anecdotes/${m.group(1)}', {'data': server});
+    } else {
+      final send = Map<String, dynamic>.of(body ?? item['body'] as Map<String, dynamic>)
+        ..removeWhere((k, _) => k.startsWith('_'))
+        ..['force'] = true;
+      if (path == '/attendance-sessions') send['device_sent_at'] = DateTime.now().toUtc().toIso8601String();
+      final j = await api.send(item['method'] as String? ?? 'POST', path, send);
+      _afterSent(path, j);
+    }
+    conflicts.removeAt(index);
+    await store.write(_kConflicts, jsonEncode(conflicts));
+    notifyListeners();
+  }
+
   static String _describe(String path) => switch (path) {
     '/anecdotes' => 'New anecdote',
     '/attendance-sessions' => 'Roll call',
@@ -275,8 +359,9 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     _cache.clear();
     _outbox.clear();
     failures.clear();
+    conflicts.clear();
     lastSync = null;
-    for (final k in [_kCache, _kOutbox, _kLastSync]) {
+    for (final k in [_kCache, _kOutbox, _kLastSync, _kConflicts]) {
       await store.delete(k);
     }
     notifyListeners();
