@@ -65,8 +65,11 @@ void sectionFilterTests() {
     await tester.tap(find.text('Bar'));
     await tester.pumpAndSettle();
     expect(find.byType(BarChart), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Grade 8 - Rizal  90%'), 200);
     expect(find.text('Grade 8 - Rizal  90%'), findsOneWidget); // attendance rate per section
 
+    await tester.drag(find.byType(ListView), const Offset(0, 3000)); // back to the top, where the switch is
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Line'));
     await tester.pumpAndSettle();
     expect(find.byType(LineChart), findsWidgets);

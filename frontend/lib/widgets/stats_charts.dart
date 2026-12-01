@@ -101,7 +101,7 @@ class ChartCard extends StatelessWidget {
               const Text('No data yet.')
             else ...[
               SizedBox(
-                height: 220,
+                height: mode == ChartMode.bar ? 280 : 220, // room for the tilted names under the bars
                 child: switch (mode) {
                   ChartMode.pie => _pie(theme),
                   ChartMode.bar => _bar(theme),
@@ -139,7 +139,23 @@ class ChartCard extends StatelessWidget {
     );
   }
 
-  Widget _bar(ThemeData theme) {
+  /// Each bar gets at least this much width; more bars than fit scroll sideways instead of squeezing the names.
+  static const _minBarSlot = 56.0;
+
+  Widget _bar(ThemeData theme) => LayoutBuilder(
+    builder: (context, box) {
+      final needed = slices.length * _minBarSlot + 48;
+      final chart = _barChart(theme);
+      if (needed <= box.maxWidth) return chart;
+      return SingleChildScrollView(
+        key: const Key('bar-scroll'),
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(width: needed, child: chart),
+      );
+    },
+  );
+
+  Widget _barChart(ThemeData theme) {
     final max = slices.fold<double>(0, (m, s) => s.value > m ? s.value : m);
     return BarChart(
       BarChartData(
@@ -167,13 +183,23 @@ class ChartCard extends StatelessWidget {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 76,
+              // Names are tilted so neighbors do not run together; the tooltip shows the full name.
               getTitlesWidget: (v, _) => Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  _short(slices[v.toInt()].label),
-                  style: theme.textTheme.labelSmall,
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.only(top: 6),
+                child: Transform.rotate(
+                  angle: -0.7,
+                  alignment: Alignment.topRight,
+                  child: SizedBox(
+                    width: 84,
+                    child: Text(
+                      _short(slices[v.toInt()].label),
+                      style: theme.textTheme.labelSmall,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -292,5 +318,5 @@ class ChartCard extends StatelessWidget {
     );
   }
 
-  static String _short(String s) => s.length <= 12 ? s : '${s.substring(0, 11)}…';
+  static String _short(String s) => s.length <= 16 ? s : '${s.substring(0, 15)}…';
 }
