@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// API base URL, set at build time:
@@ -35,6 +36,23 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode, $message)';
 }
 
+/// What the offline layer offers the client (implemented by `OfflineSync`).
+abstract class OfflineSupport {
+  /// Whether answers to GET [path] are kept for offline use.
+  bool caches(String path);
+  Map<String, dynamic>? cached(String key);
+  void remember(String key, Map<String, dynamic> data);
+  Future<void> enqueue(String path, Map<String, dynamic> body, {String method = 'POST'});
+  List<Map<String, dynamic>> searchStudents(String query);
+
+  /// Bodies of queued POSTs to [path], oldest first (records made on this phone, not yet on the server).
+  List<Map<String, dynamic>> queuedBodies(String path);
+
+  /// Anecdotes seen while online (list pages and opened ones), newest first.
+  List<Map<String, dynamic>> recentAnecdotes();
+  Future<void> clearData();
+}
+
 /// Thin JSON client for the Anecnotes REST API.
 class ApiClient {
   ApiClient({http.Client? httpClient, Uri? baseUri})
@@ -42,14 +60,65 @@ class ApiClient {
         baseUri = baseUri ?? defaultBaseUri();
 
   final http.Client _http;
-  final Uri baseUri;
+  http.Client get httpClient => _http;
+
+  /// Changeable on Android, where the server address is typed in (the tunnel URL changes).
+  Uri baseUri;
   String? token;
+
+  /// Set by the offline layer on Android; null on the web.
+  OfflineSupport? offline;
+
+  /// False after a request could not reach the server; true after any answer.
+  final online = ValueNotifier<bool>(true);
 
   /// Called when the server rejects the token (expired, revoked, account disabled).
   void Function()? onUnauthenticated;
 
-  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
-      _send('GET', path, query: query);
+  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) async {
+    final cache = offline != null && offline!.caches(path) ? offline : null;
+    final key = query == null || query.isEmpty ? path : '$path?${(query.keys.toList()..sort()).map((k) => '$k=${query[k]}').join('&')}';
+    try {
+      final j = await _send('GET', path, query: query);
+      cache?.remember(key, j);
+      return j;
+    } on ApiException catch (e) {
+      final saved = e.isNetworkError ? cache?.cached(key) : null;
+      if (saved == null) rethrow;
+      return saved; // last answer seen while online
+    }
+  }
+
+  /// POST that, when the server cannot be reached and offline mode is on, is queued for later and answered with
+  /// [offlineResult] instead. Only for idempotent creates (the body carries a phone-generated id).
+  Future<Map<String, dynamic>> postOrQueue(
+    String path,
+    Map<String, dynamic> body,
+    Map<String, dynamic> Function() offlineResult,
+  ) => sendOrQueue('POST', path, body, offlineResult);
+
+  /// Like [postOrQueue] for any method. [offlineResult] may return null when there is nothing to show offline
+  /// (then the network error is thrown and nothing is queued).
+  Future<Map<String, dynamic>> sendOrQueue(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+    Map<String, dynamic>? Function() offlineResult,
+  ) async {
+    try {
+      return await send(method, path, body);
+    } on ApiException catch (e) {
+      if (!e.isNetworkError || offline == null) rethrow;
+      final result = offlineResult();
+      if (result == null) rethrow;
+      await offline!.enqueue(path, body, method: method);
+      return result;
+    }
+  }
+
+  /// Any request with a JSON body (used by offline sync to replay the queue).
+  Future<Map<String, dynamic>> send(String method, String path, Map<String, dynamic> body) =>
+      _send(method, path, body: body);
 
   Future<Map<String, dynamic>> post(String path, [Map<String, dynamic>? body]) =>
       _send('POST', path, body: body);
@@ -108,8 +177,10 @@ class ApiClient {
         await _http.send(request).timeout(timeout),
       );
     } catch (_) {
+      online.value = false;
       throw ApiException(0, 'Cannot reach the server. Check your connection and try again.');
     }
+    online.value = true;
 
     final decoded = response.body.isEmpty ? null : _tryDecode(response.body);
     if (response.statusCode >= 200 && response.statusCode < 300) {

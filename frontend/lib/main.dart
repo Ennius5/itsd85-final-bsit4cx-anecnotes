@@ -1,35 +1,54 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/anecdote_repository.dart';
 import 'api/api_client.dart';
 import 'app_scope.dart';
 import 'auth/auth_controller.dart';
+import 'offline/connection_bar.dart';
+import 'offline/offline_sync.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 
-void main() {
+Future<void> main() async {
   // Secure storage uses a platform channel, which needs the binding before runApp.
   WidgetsFlutterBinding.ensureInitialized();
   final api = ApiClient();
+  // Android: offline mode and a changeable server address. The web app is served by the server itself.
+  final sync = kIsWeb ? null : OfflineSync(api, SecureLocalStore());
+  await sync?.load();
   final auth = AuthController(api, SecureTokenStore())..restore();
-  runApp(AnecnotesApp(auth: auth, anecdotes: AnecdoteRepository(api)));
+  runApp(AnecnotesApp(auth: auth, anecdotes: AnecdoteRepository(api), sync: sync));
 }
 
 const brandColor = Color(0xFF1F3864);
 
 class AnecnotesApp extends StatelessWidget {
-  const AnecnotesApp({super.key, required this.auth, required this.anecdotes});
+  AnecnotesApp({super.key, required this.auth, required this.anecdotes, this.sync});
 
   final AuthController auth;
   final AnecdoteRepository anecdotes;
+  final OfflineSync? sync;
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
       auth: auth,
       anecdotes: anecdotes,
+      sync: sync,
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: 'Anecnotes',
+        // Android: the connection bar sits under every screen, including sign-in.
+        builder: sync == null
+            ? null
+            : (context, child) => Column(
+                children: [
+                  Expanded(child: MediaQuery.removePadding(context: context, removeBottom: true, child: child!)),
+                  ConnectionBar(sync: sync!, navigatorKey: _navigatorKey),
+                ],
+              ),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: brandColor),

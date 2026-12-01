@@ -107,6 +107,16 @@ it('measures the window by the phone clock, for saves synced late from offline',
     $this->postJson('/api/v1/attendance-sessions', rollCall($this, 'late', '2026-11-30T07:10:00+00:00'))->assertOk();
 });
 
+it('does not flag a roll call that was queued offline and synced late', function () {
+    Sanctum::actingAs($this->adviser);
+
+    // Taken at 07:00 by a correct clock, sent when the phone came back online at 09:30 (now).
+    $this->travelTo('2026-11-30 09:30:00');
+    $this->postJson('/api/v1/attendance-sessions', rollCall($this, 'present', '2026-11-30T07:00:00+00:00', ['device_sent_at' => '2026-11-30T09:30:05+00:00']))
+        ->assertCreated()
+        ->assertJsonPath('data.clock_skew', false);
+});
+
 it('flags a phone clock more than 10 minutes off', function () {
     Sanctum::actingAs($this->adviser);
 

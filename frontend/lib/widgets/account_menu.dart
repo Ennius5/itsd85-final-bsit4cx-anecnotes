@@ -19,7 +19,7 @@ class AccountMenu extends StatelessWidget {
       key: const Key('account-menu'),
       icon: const Icon(Icons.account_circle),
       onSelected: (v) {
-        if (v == 'signout') auth.signOut();
+        if (v == 'signout') _signOut(context);
         if (v == 'sf1') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Sf1ImportScreen()));
         if (v == 'password') _changePassword(context);
         if (v == 'audit') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuditLogScreen()));
@@ -34,7 +34,9 @@ class AccountMenu extends StatelessWidget {
             '${user.advisedSections.isNotEmpty ? ' · Adviser of ${user.advisedSections.join(', ')}' : ''}',
           ),
         ),
-        if (user.isAdmin) const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
+        // Import is web-only: the phone app syncs and uploads, it does not set up the school year.
+        if (user.isAdmin && AppScope.of(context).sync == null)
+          const PopupMenuItem(value: 'sf1', child: Text('Import SF1 class list')),
         if (user.isAdmin) const PopupMenuItem(value: 'accounts', child: Text('Manage accounts')),
         if (user.isAdmin) const PopupMenuItem(value: 'audit', child: Text('Audit log')),
         if (user.isAdmin || user.isGuidance || user.advisedSections.isNotEmpty)
@@ -43,6 +45,27 @@ class AccountMenu extends StatelessWidget {
         const PopupMenuItem(value: 'signout', child: Text('Sign out')),
       ],
     );
+  }
+
+  Future<void> _signOut(BuildContext context) async {
+    final scope = AppScope.of(context);
+    final pending = scope.sync?.pending ?? 0;
+    if (pending > 0) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Sign out with unsynced records?'),
+          content: Text('$pending record(s) on this phone have not reached the server and will be lost. '
+              'Connect and tap "Sync now" first.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sign out anyway')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await scope.auth.signOut();
   }
 
   Future<void> _changePassword(BuildContext context) async {

@@ -90,6 +90,8 @@ class _AnecdoteFormScreenState extends State<AnecdoteFormScreen> {
               description: _description.text,
               location: _location.text,
               actionTaken: _action.text,
+              studentName: _student!.fullName,
+              section: _student!.section,
             );
       if (mounted) Navigator.of(context).pop(saved);
     } on ApiException catch (e) {

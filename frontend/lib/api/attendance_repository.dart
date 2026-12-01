@@ -48,10 +48,25 @@ class AttendanceRepository {
   /// The roll calls of [sectionId] on [date], keyed by period.
   Future<Map<String, RollCall>> forDate(int sectionId, DateTime date) async {
     final day = dateKey(date);
-    final j = await api.get('/attendance-sessions', query: {'section_id': '$sectionId', 'from': day, 'to': day});
-    return {
+    final offline = api.offline;
+    Map<String, dynamic> j;
+    try {
+      j = await api.get('/attendance-sessions', query: {'section_id': '$sectionId', 'from': day, 'to': day});
+    } on ApiException catch (e) {
+      // Offline and this day was never opened online: treat it as "no roll call yet".
+      if (!e.isNetworkError || offline == null) rethrow;
+      j = {'data': <Object>[]};
+    }
+    final result = {
       for (final s in j['data'] as List) (s as Map)['period'] as String: RollCall.fromJson(s as Map<String, dynamic>),
     };
+    // Roll calls taken on this phone and not yet synced win over the saved server copy.
+    for (final b in offline?.queuedBodies('/attendance-sessions') ?? const <Map<String, dynamic>>[]) {
+      if (b['section_id'] == sectionId && b['session_date'] == day) {
+        result[b['period'] as String] = RollCall.fromJson({...b, 'edit_window_ends_at': b['_edit_window_ends_at'], 'clock_skew': false});
+      }
+    }
+    return result;
   }
 
   /// Saves a roll call. Pass [existing] to edit it. Throws [ApiException] (403 after the window, 422 without a reason).
@@ -63,18 +78,30 @@ class AttendanceRepository {
     RollCall? existing,
     String? reason,
   }) async {
-    final j = await api.post('/attendance-sessions', {
+    if (statuses.isEmpty) throw ApiException(422, 'There are no students to mark in this roll call.');
+    final now = DateTime.now();
+    final body = {
       'id': existing?.id ?? _uuid.v4(),
       'section_id': sectionId,
       'session_date': dateKey(date),
       'period': period,
       'device_time': DateTime.now().toUtc().toIso8601String(),
       'reason': ?reason,
+      // For the phone's own copy while offline; not sent to the server.
+      '_edit_window_ends_at': (existing?.editWindowEndsAt ?? now.add(const Duration(minutes: 15))).toUtc().toIso8601String(),
       'records': [
         for (final MapEntry(key: enrollmentId, value: status) in statuses.entries)
           {'id': _uuid.v4(), 'enrollment_id': enrollmentId, 'status': status},
       ],
-    });
+    };
+    // Offline on Android: queued; the 15-minute window still runs by this phone's clock.
+    final j = await api.postOrQueue('/attendance-sessions', body, () => {
+          'data': {
+            ...body,
+            'edit_window_ends_at': body['_edit_window_ends_at'],
+            'clock_skew': false,
+          },
+        });
     return RollCall.fromJson(j['data'] as Map<String, dynamic>);
   }
 }

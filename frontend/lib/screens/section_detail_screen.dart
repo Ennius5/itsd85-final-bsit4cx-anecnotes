@@ -265,6 +265,21 @@ class _SectionDetailScreenState extends State<SectionDetailScreen> {
       ),
     );
     if (month == null || !mounted) return;
+    final warning = AppScope.of(context).sync?.exportWarning();
+    if (warning != null) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Not everything has synced'),
+          content: Text(warning),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Export anyway')),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     try {
       final link = await _repo.sf2Link(s.id, DateFormat('yyyy-MM').format(month));

@@ -65,6 +65,9 @@ class AttendanceSessionController extends Controller
             'period' => ['required', Rule::in(['am', 'pm', 'whole_day'])],
             /** The phone's clock at this save. */
             'device_time' => ['required', 'date'],
+            /** The phone's clock when this request was actually sent. Differs from `device_time` for a roll call
+             * queued offline; the clock-skew check uses it so a late sync is not mistaken for a wrong clock. */
+            'device_sent_at' => ['sometimes', 'date'],
             /** Required for admin edits after the correction window. */
             'reason' => ['sometimes', 'nullable', 'string', 'max:500'],
             'records' => ['required', 'array', 'min:1'],
@@ -86,7 +89,8 @@ class AttendanceSessionController extends Controller
 
         $now = CarbonImmutable::now();
         $deviceTime = CarbonImmutable::parse($data['device_time']);
-        $skewed = abs($now->diffInMinutes($deviceTime)) > config('attendance.clock_skew_minutes');
+        $sentAt = CarbonImmutable::parse($data['device_sent_at'] ?? $data['device_time']);
+        $skewed = abs($now->diffInMinutes($sentAt)) > config('attendance.clock_skew_minutes');
 
         $session = AttendanceSession::find($data['id'])
             ?? AttendanceSession::where(['section_id' => $section->id, 'period' => $data['period']])
