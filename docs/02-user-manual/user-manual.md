@@ -1,6 +1,6 @@
 # Anecnotes User Manual
 
-*Attendance and anecdotal records for junior and senior high school.* Draft for M5, version 0.1 (2026-11-30).
+*Attendance and anecdotal records for junior and senior high school.* Version 0.2 (2026-12-01), covers the phone app's offline mode.
 
 > **Screenshots.** Every task has a screenshot placeholder `[Screenshot N]`. The checklist in Appendix A lists them. Take them from the demo server with the demo accounts, which hold **sample data only**. Never capture real student names (RA 10173).
 
@@ -72,7 +72,7 @@ Accounts are created by the **admin**; there is no self sign-up. The admin gives
 2. Tap **Sign in**. `[Screenshot 1: sign-in screen]`
 3. To sign out, tap the **account icon** (top right), then **Sign out**.
 
-After several wrong passwords the account is locked for a short time. Wait, then try again, or ask the admin.
+A wrong email or password shows *"These credentials do not match our records."* After 5 wrong tries, sign-in pauses: *"Too many login attempts. Please try again in N seconds."* Wait that long, then try again. *"This account is disabled"* means the admin deactivated or locked it; contact the admin.
 
 ### 2.4 Changing your password
 
@@ -103,7 +103,7 @@ After a few seconds the anecdote shows an **AI category and severity**, marked a
 
 ### 3.2 Find, edit or delete your anecdotes
 
-1. In **Anecdotes**, search or filter the list. `[Screenshot 6: anecdote list with filters]`
+1. In **Anecdotes**, type in **Search student or text**, or filter by status (open or resolved). `[Screenshot 6: anecdote list with filters]`
 2. Tap an anecdote to open it.
 3. Tap **Edit** to change it, or **Delete** to remove it. You can change only the anecdotes you wrote.
 
@@ -200,9 +200,11 @@ Tap the **account icon**, then **Audit log**. Filter by action or date. Tap an e
 
 | Problem | What to do |
 |---|---|
-| "Invalid credentials" | Check your email and Caps Lock. After several failures, wait a few minutes or ask the admin. |
+| "These credentials do not match our records." | Check your email and Caps Lock. |
+| "Too many login attempts…" | Wait the number of seconds shown, then try again. |
+| "This account is disabled." | The admin deactivated or locked the account. Contact the admin. |
 | Signed out suddenly | Your password was changed or reset, or the admin locked or deactivated your account. Sign in again or contact the admin. |
-| The anecdote shows no AI category | The AI service may be busy. The anecdote is saved, and the analysis is retried. Guidance can set the category by hand. |
+| The anecdote shows no AI category | The AI service may be busy or you may be offline. The anecdote is saved, and the analysis is retried automatically up to 5 times over about two hours (or after you sync). Guidance can set the category by hand. |
 | "The correction window has closed" | More than 15 minutes have passed since the roll call was first saved. Ask the admin to correct it. |
 | ⚠ clock on a roll call | Set the phone's date and time to automatic. |
 | "Offline" on the bar but the internet works | The server address changed. Tap the pin icon on the bar and enter the new address (section 2.1a). |

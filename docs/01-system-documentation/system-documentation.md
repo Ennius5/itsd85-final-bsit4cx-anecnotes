@@ -31,7 +31,7 @@ Date: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
 
 ## Abstract {.unnumbered}
 
-Teachers at Valencia National High School keep anecdotal records and attendance on paper and in spreadsheets. Advisers copy attendance into DepEd School Form 2 (SF2) by hand, and the guidance office receives anecdotes in batches, so a student's repeated behavior, spread across several teachers' notes, is noticed late. This project developed **Anecnotes**, a web and Android system built from one Flutter codebase on a Laravel 12 REST API and PostgreSQL 17, deployed with Docker Compose and a GitHub Actions pipeline. Advisers take roll call on a seat plan with a 15-minute correction window and export SF2 from the recorded attendance; administrators import SF1 class lists, manage sections and accounts, and read an append-only audit log. Teachers write anecdotes that a generative AI language model, reached through one OpenAI-compatible client with a main provider (Groq) and a fallback (OpenRouter), classifies by category and severity after student names are redacted. A rule engine raises a behavior flag when a student has three or more anecdotes of one category within 30 days or any high-severity anecdote, and the guidance counselor confirms or dismisses each flag, helped by an AI summary that cites its source anecdotes. Every AI call is logged with provider, model, outcome and latency, and AI output is labeled machine-generated and never decides on its own. The backend has 98 automated feature and unit tests and the client 50 widget tests, all run on every pull request. **TODO (M5): one sentence each on the AI evaluation (macro F1, flag precision/recall, latency) and on user acceptance testing (SUS mean, ISO/IEC 25010 mean, n ≥ 5).** The offline-first Android mode was deferred and is reported as a known issue and future work.
+Teachers at Valencia National High School keep anecdotal records and attendance on paper and in spreadsheets. Advisers copy attendance into DepEd School Form 2 (SF2) by hand, and the guidance office receives anecdotes in batches, so a student's repeated behavior, spread across several teachers' notes, is noticed late. This project developed **Anecnotes**, a web and Android system built from one Flutter codebase on a Laravel 12 REST API and PostgreSQL 17, deployed with Docker Compose and a GitHub Actions pipeline. Advisers take roll call on a seat plan with a 15-minute correction window and export SF2 from the recorded attendance; administrators import SF1 class lists, manage sections and accounts, and read an append-only audit log. Teachers write anecdotes that a generative AI language model, reached through one OpenAI-compatible client with a main provider (Groq) and a fallback (OpenRouter), classifies by category and severity after student names are redacted. A rule engine raises a behavior flag when a student has three or more anecdotes of one category within 30 days or any high-severity anecdote, and the guidance counselor confirms or dismisses each flag, helped by an AI summary that cites its source anecdotes. Every AI call is logged with provider, model, outcome and latency, and AI output is labeled machine-generated and never decides on its own. Advisers and teachers can keep working offline on the Android app, which syncs later; a change that conflicts with a newer server version is shown side by side for the user to resolve, and the newest server version wins by default. The backend has 115 automated feature and unit tests and the client 77 widget tests, all run on every pull request. On 64 hand-labeled synthetic anecdotes the classifier reached a category macro F1 of 0.98 (severity 0.88), and on 10 simulated learner timelines the flag rule had a precision and recall of 1.00, with a mean response time of 1.29 s; these results are likely optimistic and the limitations are discussed. **TODO (after UAT): one sentence with the SUS mean and the ISO/IEC 25010 mean (n ≥ 5).**
 
 **Keywords:** anecdotal records, attendance, DepEd school forms, generative AI, text classification, behavior early warning, Flutter, Laravel
 
@@ -282,7 +282,7 @@ The functional requirements are written as eighteen user stories (US-01 to US-18
 | NFR-5 | Privacy | Only the minimum data is sent to AI services, with names redacted; only synthetic data in development, tests and demos. | `Redactor` service; synthetic SF1 and anecdotes (RA 10173 [1]). |
 | NFR-6 | Privacy | Every change to anecdotes, attendance, flags, accounts and AI use is audit-logged and cannot be edited. | `audit_logs` table, read-only endpoint. |
 | NFR-7 | Performance | An anecdote saves at once; AI analysis runs in the background. | Queue worker; anecdote returns `analysis.status: pending`. |
-| NFR-8 | Performance | API responses under 1 s for lists of 50 items on the demo server. | Pagination; indexes. **TODO:** measure. |
+| NFR-8 | Performance | API responses under 1 s for lists of 50 items on the demo server. | Pagination; indexes. Measured 2026-12-01 on the demo server (10 requests each): anecdotes (50 per page) mean 237 ms, max 510 ms; sections 155 ms; statistics 195 ms; flags 177 ms. Met. |
 | NFR-9 | Availability | The system keeps working when one or both AI providers fail. | Fallback provider; failures logged; anecdote still saved. |
 | NFR-10 | Availability | Data can be backed up and restored. | `backup.ps1` / `restore.ps1`; restore test recorded (Chapter 7). |
 | NFR-11 | Usability | Roll call in 5 taps or fewer; anecdote in under a minute; SUS ≥ 68. | Seat-plan roll call (all present by default). **TODO:** UAT. |
@@ -311,7 +311,10 @@ The functional requirements are written as eighteen user stories (US-01 to US-18
 | US-15 AI summary | `GET /behavior-flags/{id}` (summary) | Flag detail (summary card) | `BehaviorFlagTest`, `flags_test` |
 | US-16 Statistics | `GET /stats` | Statistics | `StatsTest`, `stats_test` |
 | US-17 Audit log | `GET /audit-logs` | Audit log | `AuditLogTest`, `audit_log_test` |
-| US-18 Sync status | — (deferred with offline mode) | — | — |
+| US-18 Sync status | (client-side; `device_sent_at`, `409` conflicts on saves) | Connection bar, Sync conflicts screen | `offline_test`, `conflict_test`, `offline_login_test`, `SyncConflictTest` |
+| Added: per-student attendance | `GET /students/{id}/attendance` | Student screen (attendance card) | `StudentAttendanceTest`, `student_attendance_test` |
+| Added: consecutive absences | `POST /attendance-sessions` (detector), `GET /behavior-flags` | Flags; attendance card ⚠ | `AbsenceFlagTest`, `flags_test` |
+| Added: remembered sign-in | `GET /auth/me` (`offline_days`) | App lock, "Connect to continue" | `TokenIdleTest`, `offline_login_test` |
 
 # System Design
 
@@ -402,7 +405,7 @@ The client has a bottom navigation bar with **Sections**, **Anecdotes** and, for
 
 ## Security Design
 
-**Authentication.** A user signs in with email and password. The API checks the password hash, the account's active and lock status and the rate limit, then issues a Laravel Sanctum personal access token, which the client stores in secure storage (Android Keystore-backed on the phone) and sends as `Authorization: Bearer`. Signing out revokes the token; changing a password revokes the user's other tokens; an admin's lock, deactivation or password reset revokes all of them.
+**Authentication.** A user signs in with email and password. The API checks the password hash, the account's active and lock status and the rate limit, then issues a Laravel Sanctum personal access token, which the client stores in secure storage (Android Keystore-backed on the phone) and sends as `Authorization: Bearer`. Signing out revokes the token; changing a password revokes the user's other tokens; an admin's lock, deactivation or password reset revokes all of them. A token expires after `TOKEN_IDLE_DAYS` (1–30, default 7) without use rather than after a fixed lifetime, so a teacher who works offline is not cut off; on the phone, a remembered sign-in opens only behind the phone's own screen lock (PIN, pattern or fingerprint) and only within the same number of days since the server last answered.
 
 ```mermaid
 sequenceDiagram
@@ -501,6 +504,10 @@ for each category c:
 
 **Attendance correction window.** On each save the server stores the phone time and its own receipt time. Edits are accepted within 15 minutes of the first save; after that, only an admin may edit, with a reason. If the phone and server clocks differ by more than 10 minutes the session is marked `clock_skew` for admin review. Every edit is audit-logged with old and new marks.
 
+**Consecutive-absence detector (`AbsenceDetector`).** Runs after every roll call save, including late syncs from phones. A school day is a date on which the section had a roll call, so weekends and holidays neither count nor break a streak; a day counts as absent only if every roll call that day marked the learner absent. At `ABSENCE_STREAK_DAYS` (default 3) a flag with trigger `absence_streak` is raised; a growing streak updates the same flag. No AI is involved and no summary is generated.
+
+**Offline sync (`OfflineSync`, Android only).** New anecdotes and roll calls, anecdote edits and resolutions made offline go to an encrypted outbox; reads the teacher made online are cached and served offline. Sync runs every minute, when the connection returns, or on *Sync now*. Edits carry the version they were based on (`base_updated_at`; roll calls are compared by phone time); a stale change gets `409` with the server's current version and is shown in a side-by-side conflict screen where the user keeps the server version (default), keeps theirs (resent with `force`, still subject to permissions and the correction window) or picks per field. Records unsent for more than three days wait for review; a token rejected during sync keeps the same teacher's unsent records.
+
 ```php
 // AttendanceSessionController (excerpt)
 $deviceTime = CarbonImmutable::parse($data['device_time']);
@@ -541,12 +548,14 @@ All work happens on short-lived branches (`feat/…`, `fix/…`, `docs/…`) and
 
 | Suite | Tests | Assertions | Result |
 |---|---|---|---|
-| Backend feature and unit (Pest) | 98 | 459 | All pass |
+| Backend feature and unit (Pest) | 115 | 536 | All pass |
 | Static analysis (Larastan) | — | — | No errors |
-| Flutter widget tests | 50 | — | All pass |
+| Flutter widget tests | 77 | — | All pass |
 | `flutter analyze` | — | — | No issues |
 
-The full test-case list with pass/fail is Appendix C. **TODO:** add a coverage summary (`php artisan test --coverage` needs Xdebug or PCOV on the CI runner; `flutter test --coverage` produces `lcov.info`) and a screenshot of a green pipeline run.
+The full test-case list with pass/fail is Appendix C.
+
+**Coverage.** Client: `flutter test --coverage` covers **84.6 %** of lines (2,666 of 3,152) in `lib/`. Backend: line coverage was not measured because neither Xdebug nor PCOV is installed on the development machine or the CI runner; instead every API endpoint has at least one feature test, including its `403` and `422` cases (traceability matrix, Table 3.3). **TODO:** add a screenshot of a green pipeline run.
 
 ## Evaluation of the Integrated Technology (T5)
 
@@ -633,7 +642,7 @@ Laravel's standard mail, cache, session and log variables are also present in `.
 
 ## Deploy, Rollback, Backup and Restore
 
-**Deploy** is automatic on merge (Figure 7.1). **Rollback:** revert the faulty pull request on GitHub (or re-run the deploy job of the last good commit); the pipeline redeploys the previous version. If a release included a migration, restore the latest backup (below) or run `php artisan migrate:rollback` in the `api` container before redeploying the older version. The operational procedures, including the backup and restore scripts and the recorded restore test, follow.
+**Deploy** is automatic on merge (Figure 7.1). **Rollback:** revert the faulty pull request on GitHub (or re-run the deploy job of the last good commit); the pipeline redeploys the previous version. If a release included a migration, restore the latest backup (below) or run `php artisan migrate:rollback` in the `api` container before redeploying the older version. The operational procedures, including the backup and restore scripts and the recorded restore test, follow. The complete Deployment and Operations Manual (installation, configuration, daily start, public address, deployment, rollback, backups, monitoring, routine tasks, the Android app and troubleshooting) is `docs/05-operations/deployment-operations-manual.pdf`.
 
 <!-- include: ../deployment.md -->
 
@@ -656,14 +665,14 @@ Laravel's standard mail, cache, session and log variables are also present in `.
 
 ## Summary
 
-Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, deployed with Docker Compose through a GitHub Actions pipeline. It delivers seventeen of the eighteen user stories: role-based accounts, SF1 import, seat-plan roll call with a 15-minute correction window and clock-skew detection, SF2 export, anecdotes with AI classification and human correction, behavior flags with AI summaries, statistics, account management and an audit log. The offline-first Android mode was deferred.
+Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, deployed with Docker Compose through a GitHub Actions pipeline. It delivers the eighteen user stories, US-18 (sync status) in part: role-based accounts, SF1 import, seat-plan roll call with a 15-minute correction window and clock-skew detection, SF2 export, anecdotes with AI classification and human correction, behavior flags with AI summaries, statistics with pie, bar and line charts, account management and an audit log. Beyond the stories it added per-student attendance history, consecutive-absence flags, an offline mode for the Android app (outbox, read cache, remembered sign-in behind the phone's screen lock) and explicit sync-conflict resolution.
 
 *Table 8.1 Objectives versus results*
 
 | Specific objective | Result | Status |
 |---|---|---|
 | 1. Enforce three roles on the server | Role and ownership checks on every endpoint, with `403` tests per role | Achieved |
-| 2. SF1 import, SF2 export, roll call in ≤ 5 taps online or offline | SF1 and SF2 done; roll call is one tap to open and one to save when all are present; **online only** | Partly achieved |
+| 2. SF1 import, SF2 export, roll call in ≤ 5 taps online or offline | SF1 and SF2 done; roll call is one tap to open and one to save when all are present, online or offline on the Android app (SF2 export itself needs a connection) | Achieved |
 | 3. Classification macro F1 ≥ 0.75 on ≥ 60 anecdotes | Macro F1 0.98 on 64 synthetic anecdotes (Table 6.2; limitations noted) | Achieved |
 | 4. Flag precision and recall ≥ 0.80 | Precision 1.00, recall 1.00 on 10 simulated timelines (Table 6.2) | Achieved |
 | 5. SUS ≥ 68 and ISO/IEC 25010 mean ≥ 3.40 with ≥ 5 users | TODO (UAT) | Pending |
@@ -753,7 +762,7 @@ Bound separately as `docs/03-api/api-reference.pdf` (25 pages), generated from `
 
 ## Appendix D. UAT Instrument and Anonymized Results {.unnumbered}
 
-**TODO (M5):** the SUS questionnaire (10 items) and the ISO/IEC 25010 questionnaire, followed by each respondent's anonymized answers (R1, R2, …) and the score computation.
+The instrument is the offline form `docs/evaluation/uat-form.html`: consent check, role tasks (done without help / with help / not done), the 10 standard SUS items [5] and 16 ISO/IEC 25010 items [7] (3–4 per characteristic), and comments. It identifies respondents only by code (R1, R2, …), computes each SUS score (odd items minus 1, 5 minus even items, sum × 2.5) and each characteristic mean, and exports the answers as JSON. **TODO (after UAT):** each respondent's anonymized answers and the summary.
 
 ## Appendix E. Consent Form Template {.unnumbered}
 
@@ -777,20 +786,21 @@ Name: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_ Signature: \_\_\_\_\_\_\_\_\_\_\_
 gantt
   dateFormat YYYY-MM-DD
   axisFormat %b %d
-  section M1–M2
-  Proposal and approval          :done, 2026-11-10, 7d
-  ERD, wireframes, OpenAPI, CI   :done, 2026-11-17, 4d
+  section M1
+  Proposal and approval          :done, 2026-11-16, 7d
+  section M2
+  Repository, CI, ERD, wireframes, OpenAPI :done, 2026-11-23, 5d
   section M3
-  Auth, roles, anecdote CRUD, AI proof of concept, first deploy :done, 2026-11-21, 5d
+  Auth, roles, anecdotes, AI proof of concept, deploy :done, 2026-11-28, 2d
   section M4
-  SF1/SF2, seat plan, roll call, flags, stats, accounts, audit :done, 2026-11-26, 6d
+  SF1/SF2, roll call, flags, stats, accounts, audit, offline :done, 2026-11-30, 2d
   section M5
-  Documentation, AI evaluation, UAT :active, 2026-12-02, 7d
+  AI evaluation, documentation, UAT :active, 2026-12-01, 7d
   section Release
-  v1.0 release and defense       :2026-12-09, 4d
+  v1.0 release and defense       :2026-12-08, 4d
 ```
 
-**TODO:** correct the dates from the Git history (`git log --reverse --date=short`) and the project board, and attach the work log.
+Dates are taken from the proposal (2026-11-16) and the Git history (first commit 2026-11-23). **Work log (commits per day):** Nov 23: 6 · Nov 28: 10 · Nov 29: 1 · Nov 30: 40 · Dec 1: 27 (state of 2026-12-01; each change was a pull request linked to an issue on the project board). The release and defense dates are planned.
 
 ## Appendix G. Repository, Release and Live URL {.unnumbered}
 
