@@ -297,7 +297,7 @@ Tap the **account icon**, then **Audit log**. Filter by action or date. Tap an e
 
 ## 8. Contact and support
 
-For accounts, passwords and data corrections, contact your school's **Anecnotes administrator**. For technical issues, contact the system developer: *[name, BSIT 4Cx, contact to be filled in]*.
+For accounts, passwords and data corrections, contact your school's **Anecnotes administrator**. For technical issues, contact the system developer: Ethan H. Campomanes, BSIT 4Cx, College of Information Sciences and Computing, Central Mindanao University (e.campomanes101848@gmail.com).
 
 ---
 

@@ -13,8 +13,9 @@
 \title{Anecnotes: An AI-Assisted Anecdotal Record and Attendance System with Repeated-Behavior Detection for a Philippine Public High School}
 
 \author{\IEEEauthorblockN{Ethan H. Campomanes}
-\IEEEauthorblockA{BSIT 4Cx, College of Information Sciences and Computing\\
-ITSD~85 Special Topics in Software Development}}
+\IEEEauthorblockA{College of Information Sciences and Computing\\
+Central Mindanao University, Philippines\\
+e.campomanes101848@gmail.com}}
 
 \maketitle
 
@@ -86,28 +87,29 @@ structured referral data; Anecnotes instead derives indicators from free-text an
 mitigation \cite{yan2023ethical,wang2024llmedu}. Anecnotes treats AI output as guidance: it is labeled as
 machine-generated, can be corrected, and never triggers an action without a counselor.
 
-\textbf{Existing systems.} The DepEd Learner Information System holds official learner records and produces SF1 but
-records neither daily seat-plan attendance nor anecdotes. Commercial school information systems log attendance and
-incidents but do not produce DepEd forms or analyze narrative notes. None combines DepEd attendance forms with
-AI-assisted classification of anecdotes and counselor-confirmed alerts. Table~\ref{tab:compare} summarizes the
-comparison at the level of features (based on the products' public descriptions).
+\textbf{Existing systems.} The DepEd Learner Information System holds official learner records and generates SF1
+\cite{lis}, but records neither daily seat-plan attendance nor anecdotes. PowerSchool records attendance, free-text log
+entries and disciplinary incidents, with categories chosen by staff \cite{powerschool}; ClassDojo records points for
+behaviors and skills rather than narratives \cite{classdojo}; and SWIS collects structured discipline referrals with
+standard reports \cite{swis}. None combines DepEd attendance forms with AI-assisted classification of free-text
+anecdotes and counselor-confirmed alerts. Table~\ref{tab:compare} summarizes the comparison from the products' public
+descriptions.
 
 \begin{table}[t]
 \caption{Feature Comparison with Existing Approaches}
 \label{tab:compare}
 \centering
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
-Feature & DepEd LIS & Generic SIS & Anecnotes \\
+Feature & LIS & PowerSchool & ClassDojo & SWIS & Ours \\
 \midrule
-Daily attendance by teacher & -- & yes & yes (seat plan) \\
-SF1 import / SF2 export & SF1 source & -- & yes \\
-Free-text anecdotal records & -- & partial & yes \\
-Automatic category and severity & -- & -- & yes (correctable) \\
-Repeated-behavior alerts & -- & reports & flags + summary \\
-Works offline on a phone & -- & varies & yes \\
-Role-based access, audit log & yes & yes & yes \\
+Daily attendance & -- & yes & -- & -- & yes \\
+DepEd forms & SF1 & -- & -- & -- & SF1, SF2 \\
+Free-text notes & -- & yes & -- & -- & yes \\
+Auto category & -- & -- & -- & -- & yes \\
+Pattern alerts & -- & reports & reports & reports & flags \\
+Free to use & DepEd & -- & yes & -- & yes \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -518,6 +520,10 @@ classification component evaluated here.
 \bibitem{brooke1996sus} J. Brooke, ``SUS: A `quick and dirty' usability scale,'' in \emph{Usability Evaluation in Industry}, P. W. Jordan \emph{et al.}, Eds. London, U.K.: Taylor \& Francis, 1996, pp. 189--194.
 \bibitem{lewis2018sus} J. R. Lewis, ``The System Usability Scale: Past, present, and future,'' \emph{Int. J. Human--Computer Interaction}, vol. 34, no. 7, pp. 577--590, 2018.
 \bibitem{bangor2009sus} A. Bangor, P. Kortum, and J. Miller, ``Determining what individual SUS scores mean: Adding an adjective rating scale,'' \emph{J. Usability Studies}, vol. 4, no. 3, pp. 114--123, 2009.
+\bibitem{lis} Department of Education, ``Learner Information System (LIS).'' [Online]. Available: https://lis.deped.gov.ph/ (accessed Dec.~1, 2026).
+\bibitem{powerschool} StrongMind, ``Use log entries or incident management'' (PowerSchool SIS). [Online]. Available: https://schoolsupport.strongmind.com/hc/en-us/articles/16752737968916 (accessed Dec.~1, 2026).
+\bibitem{classdojo} ClassDojo, ``Points.'' [Online]. Available: https://www.classdojo.com/points (accessed Dec.~1, 2026).
+\bibitem{swis} PBISApps, ``SWIS Suite.'' [Online]. Available: https://www.pbisapps.org/products/swis (accessed Dec.~1, 2026).
 \bibitem{iso25010} \emph{Systems and Software Engineering---Systems and Software Quality Requirements and Evaluation (SQuaRE)---Product Quality Model}, ISO/IEC 25010:2023, 2023.
 \end{thebibliography}
 

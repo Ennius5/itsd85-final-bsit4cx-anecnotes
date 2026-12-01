@@ -10,6 +10,8 @@ Ethan H. Campomanes · BSIT 4Cx
 
 College of Information Sciences and Computing
 
+Central Mindanao University
+
 AY 2026–2027, First Semester · Version 1.0 draft (2026-12-01)
 
 </div>
@@ -37,7 +39,9 @@ Teachers at Valencia National High School keep anecdotal records and attendance 
 
 ## Acknowledgment {.unnumbered}
 
-**TODO (author):** thank the instructor, the Valencia National High School teachers and guidance staff who were consulted and who took part in user acceptance testing, and anyone else who helped.
+*Draft — the author should review and personalize this, adding names where appropriate.*
+
+The developer thanks the ITSD 85 instructor for guidance throughout the project, and the teachers, advisers, guidance counselors and administrator who gave their time to try Anecnotes and answer the evaluation questionnaires. Thanks also go to the College of Information Sciences and Computing of Central Mindanao University. AI tools were used in this work: Claude (Anthropic) assisted with software development, testing, the synthetic evaluation data and drafting of the documentation, under the developer's direction and review. The hosted language models (Groq, OpenRouter) are the classification component evaluated in Chapter 6.
 
 <div class="toc-placeholder"></div>
 
@@ -52,6 +56,7 @@ Teachers at Valencia National High School keep anecdotal records and attendance 
 7. Figure 4.6 Wireframes
 8. Figure 4.7 Final screens
 9. Figure 7.1 CI/CD pipeline
+10. Figure 7.2 A green pipeline run
 
 ## List of Tables {.unnumbered}
 
@@ -178,28 +183,26 @@ The System Usability Scale is a ten-item questionnaire scored from 0 to 100 [5].
 
 ## Existing Similar Systems
 
-**DepEd Learner Information System (LIS).** DepEd's national system for learner enrollment and records, from which schools generate SF1. It holds official learner data but does not record daily attendance by seat plan or anecdotal behavior notes, and it has no behavior analysis.
+**DepEd Learner Information System (LIS).** DepEd's national system for learner enrollment and records. Official school forms such as SF1 (School Register) are generated from it and downloaded from it [23]. It holds official learner data but does not record daily seat-plan attendance or anecdotal behavior notes, and it has no behavior analysis.
 
-**PowerSchool Student Information System.** A commercial school information system used internationally that includes attendance and behavior incident logging, with reporting. It is designed for well-connected schools on paid licenses and does not produce DepEd school forms.
+**PowerSchool Student Information System.** A commercial school information system that records attendance. It documents behavior in two ways [24]. *Log Entries* are free-text notes about a student, such as discipline issues, attendance concerns and counselor meetings. *Incident Management* records formal disciplinary events with offenders, victims and witnesses. Categories are chosen by staff, and patterns are found through reports or add-ons. It does not produce DepEd school forms.
 
-**ClassDojo.** A widely used classroom app in which teachers award or deduct behavior points and communicate with parents. It encourages quick behavior recording but uses fixed point categories rather than narrative anecdotes, and it does not analyze patterns for a counselor.
+**ClassDojo.** A widely used classroom app in which teachers award or deduct points for behaviors and skills that they define, and share reports and messages with families [25]. It is free for teachers and families. It makes behavior recording quick, but it records points rather than narrative anecdotes, and it does not flag patterns for a counselor.
 
-**SWIS (School-Wide Information System, PBISApps).** A web system for recording office discipline referrals in schools that use Positive Behavioral Interventions and Supports, with reports that reveal patterns by student, location and time. It relies on structured referral forms filled in by staff rather than free-text notes and is not localized to the Philippines.
+**SWIS (School-Wide Information System, PBISApps).** A web-based, subscription system for collecting office discipline referral data in schools that use Positive Behavioral Interventions and Supports [26]. It includes 16 standard school-wide reports, among them an equity report. It relies on structured referral forms filled in by staff rather than free-text notes, and it is not localized to the Philippines.
 
 *Table 2.1 Comparison of existing systems with Anecnotes*
 
 | Feature | DepEd LIS | PowerSchool | ClassDojo | SWIS | **Anecnotes** |
 |---|---|---|---|---|---|
-| Daily attendance by teacher | – | ✓ | – | – | ✓ (seat plan) |
-| DepEd SF1 import / SF2 export | SF1 source | – | – | – | ✓ |
-| Free-text anecdotal records | – | Partial | – | – | ✓ |
-| Automatic category and severity | – | – | – | Manual | ✓ (AI, correctable) |
-| Repeated-behavior alerts for a counselor | – | Reports | – | Reports | ✓ (flags + AI summary) |
-| Role-based access and audit log | ✓ | ✓ | Partial | ✓ | ✓ |
-| Free to deploy on a school server | n/a | – | Free tier | – | ✓ (open-source stack) |
-| Android and web from one codebase | Web | Web + apps | Web + apps | Web | ✓ |
+| Daily attendance by teacher | – | ✓ | – | – | ✓ (seat plan, offline on Android) |
+| DepEd school forms | SF1 (and SF4–SF6) generated | – | – | – | SF1 import, SF2 export |
+| Behavior records | – | Free-text log entries; incidents | Points for behaviors and skills | Structured referrals | Free-text anecdotes |
+| Automatic category and severity | – | – (staff choose) | – | – (staff choose) | ✓ (AI, correctable) |
+| Pattern detection | – | Reports, add-ons | Reports | 16 standard reports | Flags for a counselor + AI summary |
+| Cost to a school | Provided by DepEd | Commercial license | Free (teachers, families) | Subscription | Free, open-source stack |
 
-**TODO:** confirm each cell against the current product documentation and cite it.
+Cells are based on the products' public descriptions [23]–[26], accessed 2026-12-01; features may vary by edition and configuration. A dash means the feature is not part of the product's described core use.
 
 ## Synthesis
 
@@ -286,7 +289,7 @@ The functional requirements are written as eighteen user stories (US-01 to US-18
 | NFR-8 | Performance | API responses under 1 s for lists of 50 items on the demo server. | Pagination; indexes. Measured 2026-12-01 on the demo server (10 requests each): anecdotes (50 per page) mean 237 ms, max 510 ms; sections 155 ms; statistics 195 ms; flags 177 ms. Met. |
 | NFR-9 | Availability | The system keeps working when one or both AI providers fail. | Fallback provider; failures logged; anecdote still saved. |
 | NFR-10 | Availability | Data can be backed up and restored. | `backup.ps1` / `restore.ps1`; restore test recorded (Chapter 7). |
-| NFR-11 | Usability | Roll call in 5 taps or fewer; anecdote in under a minute; SUS ≥ 68. | Seat-plan roll call (all present by default). **TODO:** UAT. |
+| NFR-11 | Usability | Roll call in 5 taps or fewer; anecdote in under a minute; SUS ≥ 68. | Seat-plan roll call (all present by default): one tap to open, taps only for absentees, one to save. UAT: SUS 71.3 (Table 6.3). Met. |
 | NFR-12 | Maintainability | Every change passes lint, static analysis and tests before merging. | GitHub Actions required checks. |
 
 ## Requirements Traceability Matrix
@@ -463,13 +466,13 @@ The integrated technology is a generative AI language model used for two tasks: 
 
 | Layer | Technology | Reason |
 |---|---|---|
-| Client | Flutter (Dart 3.13), Material 3; packages `http`, `flutter_secure_storage`, `file_picker`, `intl` | One codebase for web and Android; strong widget testing [23]. |
-| API | Laravel 12 on PHP 8.2; Sanctum 4 tokens; database queue | Mature, batteries-included framework with migrations, validation, queues and testing [24]. |
+| Client | Flutter (Dart 3.13), Material 3; packages `http`, `flutter_secure_storage`, `file_picker`, `intl` | One codebase for web and Android; strong widget testing [27]. |
+| API | Laravel 12 on PHP 8.2; Sanctum 4 tokens; database queue | Mature, batteries-included framework with migrations, validation, queues and testing [28]. |
 | Spreadsheets | PhpSpreadsheet 5 | Reads SF1 and writes SF2 in the original Excel layout. |
 | API docs | Scramble (code-generated OpenAPI) + hand-maintained OpenAPI 3.1 | Live docs at `/api/docs`; examples and checks in the repository [4]. |
-| Database | PostgreSQL 17 | Reliable open-source RDBMS with UUIDs, time zones and JSON [25]. |
+| Database | PostgreSQL 17 | Reliable open-source RDBMS with UUIDs, time zones and JSON [29]. |
 | AI | Groq (main) and OpenRouter (fallback) through one OpenAI-compatible client; open-weight model such as Qwen2.5 recommended for on-premises use [14] | Free tiers for the demo; provider set by configuration, not code. |
-| Hosting | Docker Compose; Caddy 2; Cloudflare tunnel | Reproducible one-server deployment; HTTPS without a public IP [26]. |
+| Hosting | Docker Compose; Caddy 2; Cloudflare tunnel | Reproducible one-server deployment; HTTPS without a public IP [30]. |
 | CI/CD | GitHub Actions (hosted runners for checks, self-hosted runner for deploy) | Required checks on every PR; deploy on merge. |
 | Quality | Pest, Larastan (PHPStan), Laravel Pint; `flutter analyze`, `flutter test` | Tests, static analysis and consistent style. |
 
@@ -568,7 +571,7 @@ All work happens on short-lived branches (`feat/…`, `fix/…`, `docs/…`) and
 
 The full test-case list with pass/fail is Appendix C.
 
-**Coverage.** Client: `flutter test --coverage` covers **84.6 %** of lines (2,666 of 3,152) in `lib/`. Backend: line coverage was not measured because neither Xdebug nor PCOV is installed on the development machine or the CI runner; instead every API endpoint has at least one feature test, including its `403` and `422` cases (traceability matrix, Table 3.3). **TODO:** add a screenshot of a green pipeline run.
+**Coverage.** Client: `flutter test --coverage` covers **84.6 %** of lines (2,666 of 3,152) in `lib/`. Backend: line coverage was not measured because neither Xdebug nor PCOV is installed on the development machine or the CI runner; instead every API endpoint has at least one feature test, including its `403` and `422` cases (traceability matrix, Table 3.3). A green pipeline run is shown in Figure 7.2.
 
 ## Evaluation of the Integrated Technology (T5)
 
@@ -647,7 +650,9 @@ flowchart LR
 
 *Figure 7.1 CI/CD pipeline*
 
-**TODO:** insert a screenshot of a green pipeline run from the Actions tab.
+<img src="../screenshots/pipeline-run.png" width="560">
+
+*Figure 7.2 A green pipeline run on GitHub Actions (backend, frontend and deploy; run #78, 5 min 47 s)*
 
 ## Environment Variables
 
@@ -717,7 +722,7 @@ All five specific objectives were met. Roles are enforced on every request (obje
 
 # References {.unnumbered}
 
-IEEE style, numbered in order of first citation. 26 sources, 16 of them from 2021 or later. Check access dates and editions before submission.
+IEEE style, numbered in order of first citation. 30 sources, 20 of them from 2021 or later. Check access dates and editions before submission.
 
 [1] Republic of the Philippines, *Republic Act No. 10173: Data Privacy Act of 2012*, Aug. 15, 2012.
 
@@ -763,13 +768,21 @@ IEEE style, numbered in order of first citation. 26 sources, 16 of them from 202
 
 [22] J. R. Lewis, "The System Usability Scale: Past, present, and future," *International Journal of Human–Computer Interaction*, vol. 34, no. 7, pp. 577–590, 2018.
 
-[23] Google, "Flutter documentation," 2025. [Online]. Available: https://docs.flutter.dev
+[23] Department of Education, "Learner Information System (LIS)," 2025. [Online]. Available: https://lis.deped.gov.ph/ (accessed Dec. 1, 2026).
 
-[24] Laravel, "Laravel 12.x documentation," 2025. [Online]. Available: https://laravel.com/docs/12.x
+[24] StrongMind, "Use log entries or incident management" (PowerSchool SIS), School Support Center. [Online]. Available: https://schoolsupport.strongmind.com/hc/en-us/articles/16752737968916-Use-Log-Entries-or-Incident-Management (accessed Dec. 1, 2026).
 
-[25] The PostgreSQL Global Development Group, "PostgreSQL 17 documentation," 2024. [Online]. Available: https://www.postgresql.org/docs/17/
+[25] ClassDojo, "Points," 2025. [Online]. Available: https://www.classdojo.com/points (accessed Dec. 1, 2026).
 
-[26] Cloudflare, "Cloudflare Tunnel," Cloudflare Docs, 2025. [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
+[26] PBISApps, "SWIS Suite," 2025. [Online]. Available: https://www.pbisapps.org/products/swis (accessed Dec. 1, 2026).
+
+[27] Google, "Flutter documentation," 2025. [Online]. Available: https://docs.flutter.dev
+
+[28] Laravel, "Laravel 12.x documentation," 2025. [Online]. Available: https://laravel.com/docs/12.x
+
+[29] The PostgreSQL Global Development Group, "PostgreSQL 17 documentation," 2024. [Online]. Available: https://www.postgresql.org/docs/17/
+
+[30] Cloudflare, "Cloudflare Tunnel," Cloudflare Docs, 2025. [Online]. Available: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/
 
 # Appendices {.unnumbered}
 
@@ -799,7 +812,7 @@ You are invited to try Anecnotes, a student attendance and anecdotal record syst
 - Your answers are recorded under a code (R1, R2, …). Your name is not stored with your answers and will not appear in any report.
 - Participation is voluntary. You may stop at any time without giving a reason.
 - Your answers are used only for this course project and are kept by the developer until the end of the semester, then deleted, in line with the Data Privacy Act of 2012 (RA 10173).
-- Questions: contact the developer at \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_.
+- Questions: contact the developer, Ethan H. Campomanes, at e.campomanes101848@gmail.com.
 
 I have read the above and agree to take part.
 
@@ -836,4 +849,8 @@ Dates are taken from the proposal (2026-11-16) and the Git history (first commit
 
 ## Appendix H. Team Member's Profile {.unnumbered}
 
-**TODO (author):** photo, name, program and year, role (sole developer: all roles), and a short profile.
+*Draft — add a photo and personal details if the course asks for them.*
+
+**Ethan H. Campomanes.** Bachelor of Science in Information Technology, fourth year (BSIT 4Cx), College of Information Sciences and Computing, Central Mindanao University. Email: e.campomanes101848@gmail.com.
+
+Role in the project: sole developer, responsible for all roles. These were requirements and design, the Laravel API and PostgreSQL database, the Flutter web and Android client, the AI integration and its evaluation, the Docker deployment and CI/CD pipeline, user acceptance testing, and the documentation.
