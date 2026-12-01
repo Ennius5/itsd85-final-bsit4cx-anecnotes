@@ -117,4 +117,11 @@ return [
     // Failed logins allowed per minute per email and IP before 429.
     'login_max_attempts' => (int) env('LOGIN_MAX_ATTEMPTS', 5),
 
+    /*
+     * A sign-in token stops working after this many days without reaching the server (1-30, default 7). The phone
+     * app keeps a teacher signed in offline for the same time (it reads the value from /auth/me); using the app
+     * online renews it.
+     */
+    'token_idle_days' => max(1, min(30, (int) env('TOKEN_IDLE_DAYS', 7))),
+
 ];

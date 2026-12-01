@@ -5,6 +5,7 @@ import 'api/anecdote_repository.dart';
 import 'api/api_client.dart';
 import 'app_scope.dart';
 import 'auth/auth_controller.dart';
+import 'offline/app_lock.dart';
 import 'offline/connection_bar.dart';
 import 'offline/offline_sync.dart';
 import 'screens/home_shell.dart';
@@ -18,17 +19,27 @@ Future<void> main() async {
   final sync = kIsWeb ? null : OfflineSync(api, SecureLocalStore());
   await sync?.load();
   final auth = AuthController(api, SecureTokenStore())..restore();
-  runApp(AnecnotesApp(auth: auth, anecdotes: AnecdoteRepository(api), sync: sync));
+  runApp(
+    AnecnotesApp(
+      auth: auth,
+      anecdotes: AnecdoteRepository(api),
+      sync: sync,
+      unlock: kIsWeb ? null : LocalAuthUnlock(),
+    ),
+  );
 }
 
 const brandColor = Color(0xFF1F3864);
 
 class AnecnotesApp extends StatelessWidget {
-  AnecnotesApp({super.key, required this.auth, required this.anecdotes, this.sync});
+  AnecnotesApp({super.key, required this.auth, required this.anecdotes, this.sync, this.unlock});
 
   final AuthController auth;
   final AnecdoteRepository anecdotes;
   final OfflineSync? sync;
+
+  /// Android: the phone's screen lock guards a remembered sign-in. Null on the web and in most tests.
+  final DeviceUnlock? unlock;
   final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
@@ -60,10 +71,46 @@ class AnecnotesApp extends StatelessWidget {
           builder: (context, _) => switch (auth.status) {
             AuthStatus.unknown => const Scaffold(body: Center(child: CircularProgressIndicator())),
             AuthStatus.signedOut => const LoginScreen(),
-            AuthStatus.signedIn => const HomeShell(),
+            AuthStatus.signedIn =>
+              unlock == null
+                  ? const HomeShell()
+                  : AppLockGate(unlock: unlock!, lockedAtStart: auth.restoredFromStorage, child: const HomeShell()),
+            AuthStatus.needsConnection => _NeedsConnection(auth: auth),
           },
         ),
       ),
     );
   }
+}
+
+/// Offline for longer than the school allows: nothing is deleted, but the app needs the server once.
+class _NeedsConnection extends StatelessWidget {
+  const _NeedsConnection({required this.auth});
+
+  final AuthController auth;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 56),
+            const SizedBox(height: 12),
+            Text('Connect to continue', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(
+              'This phone has not reached the server for more than ${auth.offlineDays} days, the limit set by '
+              'your school. Connect to the internet to keep using Anecnotes. Nothing on this phone was deleted.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(key: const Key('retry-connection'), onPressed: auth.restore, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    ),
+  );
 }

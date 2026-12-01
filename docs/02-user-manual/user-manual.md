@@ -42,7 +42,14 @@ The server address can change (for example when the school's server restarts). W
 
 ### 2.1b Working offline (Android)
 
-If you have signed in on the phone before, you can keep working without a connection:
+Sign in once with an internet connection. After that, the phone app opens without a connection too:
+
+- It stays signed in, and asks for **your phone's own screen lock** (PIN, pattern or fingerprint) when you open it, and again after 5 minutes away.
+- It works offline for up to **7 days** since it last reached the server (your school may set 1 to 30 days). After that it shows **Connect to continue**; nothing on the phone is deleted, and connecting once renews it.
+- Switching to another account needs a connection.
+- **Signing out** makes the app unusable offline until you sign in again online, and deletes records that have not synced; the app warns you first.
+
+While offline:
 
 - Sections, class lists and roll calls you opened while online are still shown.
 - **New anecdotes** and **roll calls** are saved on the phone ("Saved on this phone. It will sync when you are online.").

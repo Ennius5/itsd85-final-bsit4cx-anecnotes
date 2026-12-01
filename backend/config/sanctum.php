@@ -50,7 +50,9 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_TOKEN_EXPIRATION_MINUTES') ? (int) env('SANCTUM_TOKEN_EXPIRATION_MINUTES') : null,
+    // Anecnotes: no fixed lifetime. A token instead expires after `auth.token_idle_days` without use (see
+    // AppServiceProvider), so a teacher who keeps working offline on the phone is not signed out mid-term.
+    'expiration' => null,
 
     /*
     |--------------------------------------------------------------------------

@@ -23,12 +23,15 @@ class SecureTokenStore implements TokenStore {
   Future<void> clear() => _storage.delete(key: _key);
 }
 
-enum AuthStatus { unknown, signedOut, signedIn }
+/// [needsConnection]: signed in, but offline for longer than the server allows (`offline_days`); nothing is deleted,
+/// the app asks to connect.
+enum AuthStatus { unknown, signedOut, signedIn, needsConnection }
 
 /// Holds the signed-in user and token; screens listen to it.
 class AuthController extends ChangeNotifier {
   AuthController(this.api, this._store) {
-    api.onUnauthenticated = () => _signOutLocally();
+    // Token expired or revoked: sign out, but keep unsent records for when the same teacher signs in again.
+    api.onUnauthenticated = () => _signOutLocally(keepUnsent: true);
   }
 
   final ApiClient api;
@@ -36,6 +39,12 @@ class AuthController extends ChangeNotifier {
 
   AuthStatus status = AuthStatus.unknown;
   User? user;
+
+  /// True when the session came from the phone's storage (then the app asks for the phone's screen lock).
+  bool restoredFromStorage = false;
+
+  /// Days the phone may stay signed in offline, from the server (default 7).
+  int offlineDays = 7;
 
   /// Restores a saved session at app start.
   Future<void> restore() async {
@@ -54,14 +63,20 @@ class AuthController extends ChangeNotifier {
     }
     api.token = token;
     try {
-      user = User.fromJson(await api.get('/auth/me'));
-      status = AuthStatus.signedIn;
+      final me = await api.get('/auth/me');
+      user = User.fromJson(me);
+      offlineDays = (me['offline_days'] as int?) ?? offlineDays;
+      restoredFromStorage = true;
+      if (api.online.value) await api.offline?.signedInAs(user!.id);
+      status = _withinOfflineLimit(me) ? AuthStatus.signedIn : AuthStatus.needsConnection;
     } on ApiException catch (e) {
       final saved = e.isNetworkError ? api.offline?.cached('/auth/me') : null;
       if (saved != null) {
         // Offline on Android: keep working with the profile saved at the last sign-in.
         user = User.fromJson(saved);
-        status = AuthStatus.signedIn;
+        offlineDays = (saved['offline_days'] as int?) ?? offlineDays;
+        restoredFromStorage = true;
+        status = _withinOfflineLimit(saved) ? AuthStatus.signedIn : AuthStatus.needsConnection;
         notifyListeners();
         return;
       }
@@ -76,6 +91,13 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Online, always; offline, while the last answer from the server is newer than `offline_days`.
+  bool _withinOfflineLimit(Map<String, dynamic> me) {
+    if (api.online.value || api.offline == null) return true;
+    final last = api.offline!.lastContact;
+    return last != null && DateTime.now().difference(last) <= Duration(days: offlineDays);
+  }
+
   /// Throws [ApiException] with a message suitable for display.
   Future<void> signIn(String email, String password) async {
     final j = await api.post('/auth/login', {
@@ -86,7 +108,11 @@ class AuthController extends ChangeNotifier {
     final token = j['token'] as String;
     api.token = token;
     await _store.write(token);
-    user = User.fromJson(await api.get('/auth/me'));
+    final me = await api.get('/auth/me');
+    user = User.fromJson(me);
+    offlineDays = (me['offline_days'] as int?) ?? offlineDays;
+    restoredFromStorage = false;
+    await api.offline?.signedInAs(user!.id);
     status = AuthStatus.signedIn;
     notifyListeners();
   }
@@ -100,11 +126,16 @@ class AuthController extends ChangeNotifier {
     await _signOutLocally();
   }
 
-  Future<void> _signOutLocally() async {
+  Future<void> _signOutLocally({bool keepUnsent = false}) async {
     api.token = null;
     user = null;
     await _store.clear();
-    await api.offline?.clearData(); // cached records and unsent items belong to this teacher
+    // Cached records and unsent items belong to this teacher. A forced sign-out keeps the unsent ones.
+    if (keepUnsent) {
+      await api.offline?.clearCache();
+    } else {
+      await api.offline?.clearData();
+    }
     status = AuthStatus.signedOut;
     notifyListeners();
   }

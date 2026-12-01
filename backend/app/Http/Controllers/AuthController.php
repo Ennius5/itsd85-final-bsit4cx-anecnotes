@@ -119,6 +119,8 @@ class AuthController extends Controller
         return response()->json([
             ...(new UserResource($user))->resolve(),
             'advised_sections' => SectionResource::collection($sections)->resolve(),
+            /** Days the phone app may stay signed in without reaching the server (TOKEN_IDLE_DAYS, 1-30). */
+            'offline_days' => (int) config('auth.token_idle_days'),
         ]);
     }
 }

@@ -129,7 +129,8 @@ paths:
                   - $ref: "#/components/schemas/User"
                   - type: object
                     properties:
-                      advised_sections: { type: array, items: { $ref: "#/components/schemas/Section" } }
+                      offline_days: { type: integer, description: "Days the phone app may stay signed in without reaching the server (TOKEN_IDLE_DAYS, 1-30, default 7). Tokens expire after that long unused." }
+                    advised_sections: { type: array, items: { $ref: "#/components/schemas/Section" } }
               example:
                 id: 2
                 name: Maria Santos

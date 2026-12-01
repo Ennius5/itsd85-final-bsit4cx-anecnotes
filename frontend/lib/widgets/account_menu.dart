@@ -49,17 +49,26 @@ class AccountMenu extends StatelessWidget {
 
   Future<void> _signOut(BuildContext context) async {
     final scope = AppScope.of(context);
-    final pending = scope.sync?.pending ?? 0;
-    if (pending > 0) {
+    final sync = scope.sync;
+    if (sync != null) {
+      final pending = sync.pending;
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Sign out with unsynced records?'),
-          content: Text('$pending record(s) on this phone have not reached the server and will be lost. '
-              'Connect and tap "Sync now" first.'),
+          title: const Text('Sign out?'),
+          content: Text(
+            'Signing out makes Anecnotes unusable offline on this phone until you sign in again with an '
+            'internet connection.'
+            '${pending > 0 ? '\n\n$pending record(s) have not reached the server and will be deleted. '
+                    'Connect and tap "Sync now" first.' : ''}',
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sign out anyway')),
+            FilledButton(
+              key: const Key('confirm-signout'),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Sign out'),
+            ),
           ],
         ),
       );
