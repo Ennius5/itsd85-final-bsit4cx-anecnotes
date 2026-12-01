@@ -1,5 +1,6 @@
 package com.anecnotes.anecnotes
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity: needed by local_auth to show the phone's own PIN, pattern or fingerprint prompt.
+class MainActivity : FlutterFragmentActivity()

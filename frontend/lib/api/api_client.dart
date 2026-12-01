@@ -56,6 +56,15 @@ abstract class OfflineSupport {
   /// Anecdotes seen while online (list pages and opened ones), newest first.
   List<Map<String, dynamic>> recentAnecdotes();
   Future<void> clearData();
+
+  /// On a forced sign-out (token expired or revoked): forget cached records but keep unsent ones.
+  Future<void> clearCache();
+
+  /// After a sign-in: drops unsent records of a different teacher, then remembers who owns the queue.
+  Future<void> signedInAs(int userId);
+
+  /// The last time the server answered this phone.
+  DateTime? get lastContact;
 }
 
 /// Thin JSON client for the Anecnotes REST API.
@@ -76,6 +85,9 @@ class ApiClient {
 
   /// False after a request could not reach the server; true after any answer.
   final online = ValueNotifier<bool>(true);
+
+  /// Called after every answer from the server (the offline layer records the time).
+  void Function()? onContact;
 
   /// Called when the server rejects the token (expired, revoked, account disabled).
   void Function()? onUnauthenticated;
@@ -189,6 +201,7 @@ class ApiClient {
       throw ApiException(0, 'Cannot reach the server. Check your connection and try again.');
     }
     online.value = true;
+    onContact?.call();
 
     final decoded = response.body.isEmpty ? null : _tryDecode(response.body);
     if (response.statusCode >= 200 && response.statusCode < 300) {

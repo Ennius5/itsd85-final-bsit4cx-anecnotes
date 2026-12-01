@@ -56,6 +56,8 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
   static const _kOutbox = 'anecnotes_outbox';
   static const _kLastSync = 'anecnotes_last_sync';
   static const _kConflicts = 'anecnotes_conflicts';
+  static const _kLastContact = 'anecnotes_last_contact';
+  static const _kOwner = 'anecnotes_owner';
 
   /// Unsent records older than this are shown for review before they are sent (e.g. a phone found after days).
   static const staleAfter = Duration(days: 3);
@@ -75,6 +77,8 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
   /// Queued items the server refused (for example a roll call after the correction window), with its reason.
   final failures = <String>[];
   DateTime? lastSync;
+  @override
+  DateTime? lastContact;
   bool syncing = false;
   Timer? _timer;
 
@@ -93,12 +97,37 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     if (outbox != null) _outbox.addAll((jsonDecode(outbox) as List).cast<Map<String, dynamic>>());
     final conflicts = await _read(_kConflicts);
     if (conflicts != null) this.conflicts.addAll((jsonDecode(conflicts) as List).cast<Map<String, dynamic>>());
+    final contact = await _read(_kLastContact);
+    if (contact != null) lastContact = DateTime.tryParse(contact);
     final last = await _read(_kLastSync);
     if (last != null) lastSync = DateTime.tryParse(last);
 
     api.offline = this;
+    api.onContact = _touch;
     api.online.addListener(_onlineChanged);
     if (autoSync) _timer = Timer.periodic(const Duration(minutes: 1), (_) => pending > 0 ? syncNow() : null);
+  }
+
+  /// Records that the server answered (written at most once a minute).
+  void _touch() {
+    final now = DateTime.now();
+    if (lastContact != null && now.difference(lastContact!) < const Duration(minutes: 1)) return;
+    lastContact = now;
+    store.write(_kLastContact, now.toIso8601String());
+  }
+
+  @override
+  Future<void> clearCache() async {
+    _cache.clear();
+    await store.delete(_kCache);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> signedInAs(int userId) async {
+    final owner = int.tryParse(await _read(_kOwner) ?? '');
+    if (owner != null && owner != userId) await clearData(); // another teacher's unsent records
+    await store.write(_kOwner, '$userId');
   }
 
   void _onlineChanged() {
@@ -265,7 +294,8 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
           final j = await api.send(item['method'] as String? ?? 'POST', path, body);
           _afterSent(path, j);
         } on ApiException catch (e) {
-          if (e.isNetworkError) break;
+          // No connection, or signed out by the server: stop and keep the item for later.
+          if (e.isNetworkError || e.isUnauthenticated) break;
           if (e.isConflict) {
             conflicts.add({'item': item, 'server': e.body?['current']});
             await store.write(_kConflicts, jsonEncode(conflicts));
@@ -361,7 +391,7 @@ class OfflineSync extends ChangeNotifier implements OfflineSupport {
     failures.clear();
     conflicts.clear();
     lastSync = null;
-    for (final k in [_kCache, _kOutbox, _kLastSync, _kConflicts]) {
+    for (final k in [_kCache, _kOutbox, _kLastSync, _kConflicts, _kOwner]) {
       await store.delete(k);
     }
     notifyListeners();
