@@ -31,7 +31,7 @@ Date: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
 
 ## Abstract {.unnumbered}
 
-Teachers at Valencia National High School keep anecdotal records and attendance on paper and in spreadsheets. Advisers copy attendance into DepEd School Form 2 (SF2) by hand, and the guidance office receives anecdotes in batches, so a student's repeated behavior, spread across several teachers' notes, is noticed late. This project developed **Anecnotes**, a web and Android system built from one Flutter codebase on a Laravel 12 REST API and PostgreSQL 17, deployed with Docker Compose and a GitHub Actions pipeline. Advisers take roll call on a seat plan with a 15-minute correction window and export SF2 from the recorded attendance; administrators import SF1 class lists, manage sections and accounts, and read an append-only audit log. Teachers write anecdotes that a generative AI language model, reached through one OpenAI-compatible client with a main provider (Groq) and a fallback (OpenRouter), classifies by category and severity after student names are redacted. A rule engine raises a behavior flag when a student has three or more anecdotes of one category within 30 days or any high-severity anecdote, and the guidance counselor confirms or dismisses each flag, helped by an AI summary that cites its source anecdotes. Every AI call is logged with provider, model, outcome and latency, and AI output is labeled machine-generated and never decides on its own. Advisers and teachers can keep working offline on the Android app, which syncs later; a change that conflicts with a newer server version is shown side by side for the user to resolve, and the newest server version wins by default. The backend has 115 automated feature and unit tests and the client 77 widget tests, all run on every pull request. On 64 hand-labeled synthetic anecdotes the classifier reached a category macro F1 of 0.98 (severity 0.88), and on 10 simulated learner timelines the flag rule had a precision and recall of 1.00, with a mean response time of 1.29 s; these results are likely optimistic and the limitations are discussed. **TODO (after UAT): one sentence with the SUS mean and the ISO/IEC 25010 mean (n ≥ 5).**
+Teachers at Valencia National High School keep anecdotal records and attendance on paper and in spreadsheets. Advisers copy attendance into DepEd School Form 2 (SF2) by hand, and the guidance office receives anecdotes in batches, so a student's repeated behavior, spread across several teachers' notes, is noticed late. This project developed **Anecnotes**, a web and Android system built from one Flutter codebase on a Laravel 12 REST API and PostgreSQL 17, deployed with Docker Compose and a GitHub Actions pipeline. Advisers take roll call on a seat plan with a 15-minute correction window and export SF2 from the recorded attendance; administrators import SF1 class lists, manage sections and accounts, and read an append-only audit log. Teachers write anecdotes that a generative AI language model, reached through one OpenAI-compatible client with a main provider (Groq) and a fallback (OpenRouter), classifies by category and severity after student names are redacted. A rule engine raises a behavior flag when a student has three or more anecdotes of one category within 30 days or any high-severity anecdote, and the guidance counselor confirms or dismisses each flag, helped by an AI summary that cites its source anecdotes. Every AI call is logged with provider, model, outcome and latency, and AI output is labeled machine-generated and never decides on its own. Advisers and teachers can keep working offline on the Android app, which syncs later; a change that conflicts with a newer server version is shown side by side for the user to resolve, and the newest server version wins by default. The backend has 115 automated feature and unit tests and the client 77 widget tests, all run on every pull request. On 64 hand-labeled synthetic anecdotes the classifier reached a category macro F1 of 0.98 (severity 0.88), and on 10 simulated learner timelines the flag rule had a precision and recall of 1.00, with a mean response time of 1.29 s; these results are likely optimistic and the limitations are discussed. In user acceptance testing with six target users covering all four roles, the system scored a mean SUS of 71.3 (above the average of 68) and an ISO/IEC 25010 mean of 4.82 (Excellent), and all 44 test tasks were completed.
 
 **Keywords:** anecdotal records, attendance, DepEd school forms, generative AI, text classification, behavior early warning, Flutter, Laravel
 
@@ -50,7 +50,8 @@ Teachers at Valencia National High School keep anecdotal records and attendance 
 5. Figure 4.4 Sequence diagram: sign in
 6. Figure 4.5 AI integration data flow
 7. Figure 4.6 Wireframes
-8. Figure 7.1 CI/CD pipeline
+8. Figure 4.7 Final screens
+9. Figure 7.1 CI/CD pipeline
 
 ## List of Tables {.unnumbered}
 
@@ -401,7 +402,19 @@ The client has a bottom navigation bar with **Sections**, **Anecdotes** and, for
 
 <!-- include: design/wireframes.md -->
 
-**Wireframes versus final screens. TODO (M5):** for each wireframe, place the matching screenshot from the deployed system (sample data only) beside it and note any change, for example: roll call marks are cycled by tapping a seat; the AI result appears as a labeled card on the anecdote; flags are grouped in *To review*, *Confirmed* and *Dismissed* tabs.
+**Wireframes versus final screens.** Figure 4.7 shows the final screens (Android app, sample data) that correspond to the wireframes above; the SF1 import (wireframe 08) is web-only and not shown.
+
+| Wireframe | Final screen | Change from the wireframe |
+|---|---|---|
+| 01 Sign in | <img src="../screenshots/01-sign-in.png" width="110"> | As designed; added the connection bar with the server address (Android). |
+| 02 Teacher home | <img src="../screenshots/03-home.png" width="110"> | Bottom bar with Sections, Anecdotes and (guidance, admin) Flags; tools moved to the account menu. |
+| 03 Roll call | <img src="../screenshots/08-roll-call.png" width="110"> | Seat plan with tap-to-cycle marks, counts per status, periods (whole day, morning, afternoon) and the correction-window notice. |
+| 04 New anecdote | <img src="../screenshots/04-anecdote-form.png" width="110"> | Location chips added for speed; student search by name or LRN. |
+| 05 Anecdote detail | <img src="../screenshots/05-anecdote-ai.png" width="110"> | AI result shown as a labeled card (category, severity, confidence) with Change category. |
+| 06 Guidance flags | <img src="../screenshots/14-flag-list.png" width="110"> | Flags grouped in To review, Confirmed and Dismissed tabs. |
+| 07 Flag detail | <img src="../screenshots/15-flag-detail.png" width="110"> | AI summary with numbered sources per sentence; Confirm and Dismiss with a note. |
+
+*Figure 4.7 Final screens corresponding to the wireframes*
 
 ## Security Design
 
@@ -583,23 +596,35 @@ A guidance counselor should re-label a sample, and the evaluation should be repe
 
 ## User Acceptance Testing
 
-**Participants.** **TODO:** at least five target users (advisers, subject teachers, a guidance counselor, an administrator), identified only as R1, R2, … Each signs the consent form (Appendix E) under RA 10173 [1].
+**Participants.** Six target users took part on 2026-12-01: two advisers and one subject teacher on the Android app, and two guidance counselors and one administrator on the web, with less than 2 to 10 years of school work. They are identified only as R1–R6. Each signed the consent form (Appendix E) under RA 10173 [1] and used a demo account with synthetic data.
 
 **Procedure.** Each participant receives a demo account with synthetic data and performs the tasks for their role from the User Manual (Appendix A), then answers the SUS questionnaire [5] and the ISO/IEC 25010 questionnaire [7] (3–4 Likert items for each of functional suitability, performance efficiency, usability, reliability and security).
 
 **Interpretation.** SUS scores are computed per respondent (0–100) and averaged; 68 is about average and 80 or more is good [6]. ISO/IEC 25010 item means use the scale 4.20–5.00 Excellent, 3.40–4.19 Very Good, 2.60–3.39 Good, 1.80–2.59 Fair, 1.00–1.79 Poor.
 
-*Table 6.3 SUS and ISO/IEC 25010 results (TODO)*
+*Table 6.3 SUS and ISO/IEC 25010 results (n = 6)*
 
 | Instrument / characteristic | Mean | Interpretation |
 |---|---|---|
-| SUS (0–100) | | |
-| Functional suitability | | |
-| Performance efficiency | | |
-| Usability | | |
-| Reliability | | |
-| Security | | |
-| **ISO/IEC 25010 overall** | | |
+| SUS (0–100) | 71.3 (SD 12.4, range 50–82.5) | Above average (68); "good" |
+| Functional suitability | 5.00 | Excellent |
+| Performance efficiency | 4.72 | Excellent |
+| Usability | 4.83 | Excellent |
+| Reliability | 4.72 | Excellent |
+| Security | 4.83 | Excellent |
+| **ISO/IEC 25010 overall** | **4.82** | **Excellent** |
+
+**Task completion.** All 44 tasks were completed: 36 (82 %) without help and 8 with help, 3 by an adviser who rarely
+uses technology and 5 by the administrator. **Comments.** Respondents liked easier attendance on the phone, not
+having to compile records by hand, and easier monitoring of learners; they found a new system takes getting used to,
+and two suggested a built-in guide and two a color theme option.
+
+**Interpretation.** Both targets of objective 5 are met (SUS ≥ 68, ISO/IEC 25010 ≥ 3.40). The quality ratings show a
+ceiling effect, and the SUS spread is wide: the lowest scores came from the respondent with little technology use (50)
+and a counselor who needed to ask what to click at first (65). The sample is small and purposive, the sessions were
+facilitated by the developer (possible social-desirability bias), and each respondent used the system in one session
+with synthetic data. The results support acceptance for a pilot, not long-term usability. The clearest improvement is
+an in-app guide, especially for administrator tasks. Per-respondent results: `docs/evaluation/uat-summary.md`.
 
 # Deployment and Operations
 
@@ -675,11 +700,11 @@ Anecnotes was built as a Flutter client and a Laravel REST API on PostgreSQL, de
 | 2. SF1 import, SF2 export, roll call in ≤ 5 taps online or offline | SF1 and SF2 done; roll call is one tap to open and one to save when all are present, online or offline on the Android app (SF2 export itself needs a connection) | Achieved |
 | 3. Classification macro F1 ≥ 0.75 on ≥ 60 anecdotes | Macro F1 0.98 on 64 synthetic anecdotes (Table 6.2; limitations noted) | Achieved |
 | 4. Flag precision and recall ≥ 0.80 | Precision 1.00, recall 1.00 on 10 simulated timelines (Table 6.2) | Achieved |
-| 5. SUS ≥ 68 and ISO/IEC 25010 mean ≥ 3.40 with ≥ 5 users | TODO (UAT) | Pending |
+| 5. SUS ≥ 68 and ISO/IEC 25010 mean ≥ 3.40 with ≥ 5 users | SUS 71.3 and ISO/IEC 25010 4.82 with 6 users covering all roles (Table 6.3) | Achieved |
 
 ## Conclusions
 
-**TODO (after M5):** state, for each objective, whether the evidence supports it. Draft: the project shows that a small school can centralize attendance and anecdotal records on a free, open-source stack; that a hosted or local language model, wrapped in redaction, logging and fallback, can turn free-text anecdotes into countable categories; and that a simple, explainable flag rule with counselor confirmation keeps AI in an advisory role.
+All five specific objectives were met. Roles are enforced on every request (objective 1). SF1 import, SF2 export and a few-tap roll call work online and, on the Android app, offline (objective 2). On synthetic test sets, the classifier exceeded its F1 target and the flag rule its precision and recall targets (objectives 3 and 4), with the limitations stated in Section 6.3. Six target users rated the system above the usability and quality targets (objective 5). The project shows that a small public school can centralize attendance and anecdotal records on a free, open-source stack, and that a language model wrapped in redaction, logging and fallback can turn free-text anecdotes into countable categories. It also shows that explainable rules with counselor confirmation keep the AI advisory. The evidence comes from synthetic data and short sessions. Whether the system shortens the time from a first incident to counselor contact must be shown in a pilot with real use.
 
 ## Recommendations
 
@@ -762,7 +787,7 @@ Bound separately as `docs/03-api/api-reference.pdf` (25 pages), generated from `
 
 ## Appendix D. UAT Instrument and Anonymized Results {.unnumbered}
 
-The instrument is the offline form `docs/evaluation/uat-form.html`: consent check, role tasks (done without help / with help / not done), the 10 standard SUS items [5] and 16 ISO/IEC 25010 items [7] (3–4 per characteristic), and comments. It identifies respondents only by code (R1, R2, …), computes each SUS score (odd items minus 1, 5 minus even items, sum × 2.5) and each characteristic mean, and exports the answers as JSON. **TODO (after UAT):** each respondent's anonymized answers and the summary.
+The instrument is the offline form `docs/evaluation/uat-form.html`: consent check, role tasks (done without help / with help / not done), the 10 standard SUS items [5] and 16 ISO/IEC 25010 items [7] (3–4 per characteristic), and comments. It identifies respondents only by code (R1, R2, …), computes each SUS score (odd items minus 1, 5 minus even items, sum × 2.5) and each characteristic mean, and exports the answers as JSON. The anonymized answers of R1–R6 are in `docs/evaluation/uat-results-2026-12-01.json` and summarized, with each respondent's SUS score, ISO/IEC 25010 mean and task outcomes, in `docs/evaluation/uat-summary.md`.
 
 ## Appendix E. Consent Form Template {.unnumbered}
 

@@ -190,3 +190,4 @@ docker compose exec db psql -U anecnotes -d anecnotes -c "select outcome, count(
 3. **The demo server is a laptop:** it must be on, with Docker Desktop and the runner started, for the public address and deployments to work.
 4. **Offline mode** covers new records, roll calls, anecdote edits and resolutions; SF1 import, SF2 export and admin tasks need a connection, there is no Wi-Fi-only sync setting, and the phone does not pull changes made elsewhere until the user opens them online.
 5. **The flag count rule** also counts *positive behavior*; three commendations within 30 days raise a flag.
+6. **Offline data after a fresh sign-in.** The phone keeps only what was opened online since signing in; signing out (or switching accounts) clears it. Teachers should open their sections once online after signing in, and phones should not be shared.
