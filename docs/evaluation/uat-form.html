@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anecnotes – User Acceptance Test</title>
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#d9dde3; --brand:#1f3864; --soft:#f4f6f9; --ok:#1d7a3a; --warn:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--soft); }
+  header { background:var(--brand); color:#fff; padding:16px 20px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; opacity:.85; font-size:14px; }
+  main { max-width:860px; margin:0 auto; padding:16px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:17px; margin:0 0 4px; }
+  .hint { color:var(--muted); font-size:14px; margin:0 0 12px; }
+  label.row { display:block; margin:8px 0; }
+  input[type=text], select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; width:100%; }
+  textarea { min-height:80px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 6px; vertical-align:middle; }
+  th { font-size:13px; color:var(--muted); font-weight:600; text-align:center; }
+  td.q { width:52%; }
+  td.c { text-align:center; }
+  td.c input { width:20px; height:20px; }
+  .scale-head th:first-child { text-align:left; }
+  .task { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+  .task select { width:auto; }
+  .bar { position:sticky; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--brand); background:#fff; color:var(--brand); cursor:pointer; }
+  button.primary { background:var(--brand); color:#fff; }
+  .status { font-size:14px; color:var(--muted); }
+  .error { color:var(--warn); }
+  .ok { color:var(--ok); }
+  .missing { outline:2px solid var(--warn); outline-offset:2px; border-radius:6px; }
+  @media (max-width:640px) { .grid2 { grid-template-columns:1fr; } td.q { width:auto; } th { font-size:11px; } }
+  @media print { .bar { display:none; } body { background:#fff; } section { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Anecnotes – User Acceptance Test</h1>
+  <p>About 30 minutes. Your answers are recorded under a code only (R1, R2, …). Do not enter any real student information.</p>
+</header>
+<main>
+  <section>
+    <h2>1. Respondent and consent</h2>
+    <p class="hint">Filled in by the facilitator.</p>
+    <div class="grid2">
+      <label class="row">Respondent code
+        <input type="text" id="code" placeholder="R1" autocomplete="off">
+      </label>
+      <label class="row">Role in the test
+        <select id="role">
+          <option value="">Choose…</option>
+          <option value="adviser">Adviser (teacher with a section)</option>
+          <option value="teacher">Subject teacher</option>
+          <option value="guidance">Guidance counselor</option>
+          <option value="admin">Administrator</option>
+        </select>
+      </label>
+      <label class="row">Device used
+        <select id="device">
+          <option value="">Choose…</option>
+          <option>Android phone (app)</option>
+          <option>Computer (web)</option>
+          <option>Both</option>
+        </select>
+      </label>
+      <label class="row">Years of teaching or school work
+        <select id="experience">
+          <option value="">Choose…</option>
+          <option>Less than 2</option><option>2–5</option><option>6–10</option><option>More than 10</option>
+        </select>
+      </label>
+    </div>
+    <label class="row"><input type="checkbox" id="consent"> The respondent read and signed the consent form (Appendix E) and agrees to take part.</label>
+  </section>
+
+  <section>
+    <h2>2. Tasks</h2>
+    <p class="hint">Ask the respondent to do each task for their role, using a demo account with sample data. Record how it went.</p>
+    <div id="tasks"><p class="hint">Choose a role above to see its tasks.</p></div>
+  </section>
+
+  <section>
+    <h2>3. System Usability Scale (SUS)</h2>
+    <p class="hint">For each statement, choose how much you agree. 1 = Strongly disagree, 5 = Strongly agree.</p>
+    <table id="sus"></table>
+  </section>
+
+  <section>
+    <h2>4. Software quality (ISO/IEC 25010)</h2>
+    <p class="hint">Rate each statement. 1 = Poor, 2 = Fair, 3 = Good, 4 = Very good, 5 = Excellent.</p>
+    <table id="iso"></table>
+  </section>
+
+  <section>
+    <h2>5. Comments</h2>
+    <label class="row">What did you like most?<textarea id="liked"></textarea></label>
+    <label class="row">What was hard or confusing?<textarea id="hard"></textarea></label>
+    <label class="row">What would you add or change?<textarea id="suggest"></textarea></label>
+  </section>
+</main>
+
+<div class="bar">
+  <span class="status" id="status"></span>
+  <span>
+    <button type="button" id="save" class="primary">Save this respondent</button>
+    <button type="button" id="next">Next respondent</button>
+    <button type="button" id="all">Download all (<span id="count">0</span>)</button>
+  </span>
+</div>
+
+<script>
+// Standard SUS items (Brooke, 1996). Odd items are positive, even items negative.
+const SUS = [
+  'I think that I would like to use this system frequently.',
+  'I found the system unnecessarily complex.',
+  'I thought the system was easy to use.',
+  'I think that I would need the support of a technical person to be able to use this system.',
+  'I found the various functions in this system were well integrated.',
+  'I thought there was too much inconsistency in this system.',
+  'I would imagine that most people would learn to use this system very quickly.',
+  'I found the system very cumbersome to use.',
+  'I felt very confident using the system.',
+  'I needed to learn a lot of things before I could get going with this system.',
+];
+
+// ISO/IEC 25010 characteristics, 3–4 items each (course instrument, section 9.3).
+const ISO = {
+  functional_suitability: [
+    'The system has all the functions I need for attendance and anecdotal records.',
+    'The system gives correct results (attendance, SF2, flags, statistics).',
+    'The functions fit the way I actually do my work.',
+  ],
+  performance_efficiency: [
+    'Screens open and records save quickly.',
+    'The app works well on my phone or computer without slowing it down.',
+    'Syncing after being offline is fast and uses little mobile data.',
+  ],
+  usability: [
+    'It was easy to learn how to use the system.',
+    'It is easy to take roll call and write an anecdote.',
+    'Messages and warnings help me avoid and fix mistakes.',
+    'The screens are clear and pleasant to look at.',
+  ],
+  reliability: [
+    'The system was available whenever I needed it.',
+    'I can keep working when there is no internet, and my records are not lost.',
+    'The system recovers well from errors (e.g., lost connection, sync conflicts).',
+  ],
+  security: [
+    'Only the right people can see student records.',
+    'I trust that the system protects learners\' personal information (Data Privacy Act).',
+    'Signing in and the phone lock keep my account safe.',
+    'AI suggestions are clearly labeled and I can correct them.',
+  ],
+};
+
+const TASKS = {
+  adviser: [
+    'Sign in on the phone (or web) and change the server address if needed',
+    'Arrange or check the seat plan of your section',
+    'Take a roll call with at least two absences',
+    'Correct the roll call within 15 minutes',
+    'Write an anecdote about a student',
+    'Write an anecdote and take a roll call with the phone offline, then sync',
+    'Open a student and read their attendance card',
+    'Export the SF2 for this month',
+    'Open Statistics and switch between Pie, Bar and Line',
+  ],
+  teacher: [
+    'Sign in on the phone (or web)',
+    'Write an anecdote about a student in 5 taps or fewer',
+    'Find and edit your own anecdote',
+    'See the AI category and severity of your anecdote',
+    'Write an anecdote with the phone offline, then sync',
+  ],
+  guidance: [
+    'Sign in on the web',
+    'Find an anecdote and correct its AI category',
+    'Resolve an anecdote with a note',
+    'Open a behavior flag and read its AI summary',
+    'Confirm or dismiss a flag with a note',
+    'Open a consecutive-absence flag',
+    'Open Statistics and narrow it to one section',
+  ],
+  admin: [
+    'Sign in on the web',
+    'Create a new account and reset its password',
+    'Lock and unlock an account',
+    'Import an SF1 class list (sample file) and confirm the preview',
+    'Change a section\'s adviser',
+    'Correct a roll call after the window, with a reason',
+    'Read the audit log and filter it by action',
+  ],
+};
+const OUTCOMES = [['', 'Choose…'], ['done', 'Done without help'], ['help', 'Done with help'], ['not_done', 'Not done']];
+const STORE = 'anecnotes-uat-responses';
+const $ = (id) => document.getElementById(id);
+
+function scaleRows(table, items, prefix, labels) {
+  table.innerHTML = '<tr class="scale-head"><th>Statement</th>' + labels.map((l) => `<th>${l}</th>`).join('') + '</tr>' +
+    items.map((q, i) => `<tr data-q="${prefix}${i}"><td class="q">${i + 1}. ${q}</td>` +
+      labels.map((_, v) => `<td class="c"><input type="radio" name="${prefix}${i}" value="${v + 1}" aria-label="${q} – ${v + 1}"></td>`).join('') + '</tr>').join('');
+}
+
+scaleRows($('sus'), SUS, 'sus', ['1', '2', '3', '4', '5']);
+const isoTable = $('iso');
+let isoHtml = '';
+for (const [key, items] of Object.entries(ISO)) {
+  isoHtml += `<tr><th colspan="6" style="text-align:left;color:var(--ink);padding-top:14px">${key.replace('_', ' ').replace(/^./, (c) => c.toUpperCase())}</th></tr>`;
+  isoHtml += items.map((q, i) => `<tr data-q="${key}${i}"><td class="q">${q}</td>` +
+    [1, 2, 3, 4, 5].map((v) => `<td class="c"><input type="radio" name="${key}${i}" value="${v}" aria-label="${q} – ${v}"></td>`).join('') + '</tr>').join('');
+}
+isoTable.innerHTML = '<tr class="scale-head"><th>Statement</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>' + isoHtml;
+
+$('role').addEventListener('change', () => {
+  const tasks = TASKS[$('role').value] || [];
+  $('tasks').innerHTML = tasks.length ? tasks.map((t, i) => `<div class="task" data-q="task${i}"><span>${i + 1}. ${t}</span>
+    <select name="task${i}">${OUTCOMES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>`).join('')
+    : '<p class="hint">Choose a role above to see its tasks.</p>';
+});
+
+const radio = (name) => Number(document.querySelector(`input[name="${name}"]:checked`)?.value || 0) || null;
+
+/** SUS score 0–100: odd items (score − 1), even items (5 − score), sum × 2.5. */
+function susScore(answers) {
+  if (answers.some((a) => a === null)) return null;
+  return answers.reduce((t, a, i) => t + (i % 2 === 0 ? a - 1 : 5 - a), 0) * 2.5;
+}
+
+function collect() {
+  const sus = SUS.map((_, i) => radio(`sus${i}`));
+  const iso = {};
+  const isoMeans = {};
+  for (const [key, items] of Object.entries(ISO)) {
+    iso[key] = items.map((_, i) => radio(`${key}${i}`));
+    const got = iso[key].filter((v) => v !== null);
+    isoMeans[key] = got.length === items.length ? +(got.reduce((a, b) => a + b, 0) / got.length).toFixed(2) : null;
+  }
+  const means = Object.values(isoMeans);
+  const tasks = (TASKS[$('role').value] || []).map((t, i) => ({ task: t, outcome: document.querySelector(`select[name="task${i}"]`)?.value || null }));
+  return {
+    respondent: $('code').value.trim().toUpperCase(),
+    role: $('role').value,
+    device: $('device').value,
+    experience: $('experience').value,
+    consent: $('consent').checked,
+    tasks,
+    sus: { answers: sus, score: susScore(sus) },
+    iso25010: { answers: iso, means: isoMeans, overall: means.every((m) => m !== null) ? +(means.reduce((a, b) => a + b, 0) / means.length).toFixed(2) : null },
+    comments: { liked: $('liked').value.trim(), hard: $('hard').value.trim(), suggest: $('suggest').value.trim() },
+    saved_at: new Date().toISOString(),
+    form_version: 1,
+  };
+}
+
+function problems(r) {
+  document.querySelectorAll('.missing').forEach((e) => e.classList.remove('missing'));
+  const out = [];
+  const mark = (sel) => document.querySelector(sel)?.classList.add('missing');
+  if (!/^R\d+$/.test(r.respondent)) { out.push('a code like R1'); mark('#code'); }
+  if (!r.role) { out.push('the role'); mark('#role'); }
+  if (!r.consent) { out.push('consent'); mark('#consent'); }
+  r.sus.answers.forEach((a, i) => { if (a === null) { mark(`[data-q="sus${i}"]`); } });
+  if (r.sus.answers.includes(null)) out.push('all SUS items');
+  for (const [key, list] of Object.entries(r.iso25010.answers)) list.forEach((a, i) => { if (a === null) mark(`[data-q="${key}${i}"]`); });
+  if (r.iso25010.overall === null) out.push('all quality items');
+  r.tasks.forEach((t, i) => { if (!t.outcome) mark(`[data-q="task${i}"]`); });
+  if (r.tasks.some((t) => !t.outcome)) out.push('every task outcome');
+  return out;
+}
+
+const saved = () => JSON.parse(localStorage.getItem(STORE) || '[]');
+function download(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function refreshCount() { $('count').textContent = saved().length; }
+function status(msg, cls = '') { $('status').className = 'status ' + cls; $('status').textContent = msg; }
+
+$('save').addEventListener('click', () => {
+  const r = collect();
+  const missing = problems(r);
+  if (missing.length) { status('Please complete: ' + missing.join(', ') + '.', 'error'); document.querySelector('.missing')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  const all = saved().filter((x) => x.respondent !== r.respondent); // saving again replaces that respondent
+  all.push(r);
+  localStorage.setItem(STORE, JSON.stringify(all));
+  download(`anecnotes-uat-${r.respondent}.json`, r);
+  refreshCount();
+  status(`Saved ${r.respondent}: SUS ${r.sus.score}, ISO 25010 mean ${r.iso25010.overall}. File downloaded.`, 'ok');
+});
+
+$('next').addEventListener('click', () => {
+  if (!confirm('Clear the form for the next respondent? (Saved respondents are kept.)')) return;
+  document.querySelectorAll('input[type=radio], input[type=checkbox]').forEach((e) => { e.checked = false; });
+  document.querySelectorAll('input[type=text], textarea').forEach((e) => { e.value = ''; });
+  document.querySelectorAll('select').forEach((e) => { e.value = ''; });
+  $('role').dispatchEvent(new Event('change'));
+  const n = saved().length + 1;
+  $('code').value = 'R' + n;
+  status(''); window.scrollTo({ top: 0 });
+});
+
+$('all').addEventListener('click', () => {
+  const all = saved();
+  if (!all.length) { status('Nothing saved yet.', 'error'); return; }
+  download(`anecnotes-uat-all-${new Date().toISOString().slice(0, 10)}.json`, { instrument: 'Anecnotes UAT (SUS + ISO/IEC 25010)', respondents: all });
+  status(`Downloaded ${all.length} respondent(s) in one file.`, 'ok');
+});
+
+$('code').value = 'R' + (saved().length + 1);
+refreshCount();
+</script>
+</body>
+</html>

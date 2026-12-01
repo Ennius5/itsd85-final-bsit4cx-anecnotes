@@ -91,14 +91,42 @@ class AnecdoteClassifier
         return null;
     }
 
+    /**
+     * For the evaluation (T5): the same prompt, redaction and answer validation as classify(), but nothing is saved.
+     *
+     * @param  list<string>  $studentNames  name parts of the student, replaced by [STUDENT]
+     *
+     * @throws AiUnavailableException
+     */
+    public function predict(string $description, ?string $location = null, ?string $actionTaken = null, array $studentNames = []): AiResult
+    {
+        $text = $this->redactor->redact($this->compose($description, $location, $actionTaken), [['[STUDENT]', $studentNames]]);
+
+        return $this->client->json([
+            ['role' => 'system', 'content' => $this->systemPrompt()],
+            ['role' => 'user', 'content' => $text],
+        ], [$this, 'validate'], 200);
+    }
+
+    /** Short hash of the prompt in use, recorded with each evaluation run. */
+    public function promptHash(): string
+    {
+        return substr(hash('sha256', $this->systemPrompt()), 0, 12);
+    }
+
     private function composeText(Anecdote $anecdote): string
     {
-        $parts = ['Anecdote: '.$anecdote->description];
-        if ($anecdote->location) {
-            $parts[] = 'Location: '.$anecdote->location;
+        return $this->compose($anecdote->description, $anecdote->location, $anecdote->action_taken);
+    }
+
+    private function compose(string $description, ?string $location, ?string $actionTaken): string
+    {
+        $parts = ['Anecdote: '.$description];
+        if ($location) {
+            $parts[] = 'Location: '.$location;
         }
-        if ($anecdote->action_taken) {
-            $parts[] = 'Action taken by teacher: '.$anecdote->action_taken;
+        if ($actionTaken) {
+            $parts[] = 'Action taken by teacher: '.$actionTaken;
         }
 
         return implode("\n", $parts);
