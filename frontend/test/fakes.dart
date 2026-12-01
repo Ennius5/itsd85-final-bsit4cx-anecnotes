@@ -431,6 +431,20 @@ class FakeServer {
         'data': {...s, 'enrollments': enrollments},
       });
     }
+    if (RegExp(r'^/students/\d+/attendance$').hasMatch(path)) {
+      if (role == 'teacher' && !adviser) return json({'message': 'Forbidden.'}, 403);
+      return json({
+        'data': {
+          'from': '2026-09-01',
+          'to': '2026-11-30',
+          'counts': {'present': 40, 'late': 2, 'absent': 3, 'excused': 0},
+          'rate': 0.933,
+          'records': [
+            {'date': '2026-11-25', 'period': 'am', 'status': 'absent', 'section': 'Grade 8 - Rizal'},
+          ],
+        },
+      });
+    }
     final userMatch = RegExp(r'^/users(?:/(\d+))?$').firstMatch(path);
     if (userMatch != null && request.method != 'GET') {
       savedUsers.add({'id': userMatch.group(1), 'method': request.method, ...body});

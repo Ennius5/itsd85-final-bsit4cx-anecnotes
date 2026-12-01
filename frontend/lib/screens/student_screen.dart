@@ -33,8 +33,21 @@ class _StudentScreenState extends State<StudentScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  /// Attendance summary; stays null (card hidden) for users who may not see it.
+  Map<String, dynamic>? _attendance;
+
+  Future<void> _loadAttendance() async {
+    try {
+      final j = await AppScope.of(context).auth.api.get('/students/${_learner.id}/attendance');
+      if (mounted) setState(() => _attendance = j['data'] as Map<String, dynamic>);
+    } on ApiException {
+      // 403 for teachers who do not advise this student: no card.
+    }
+  }
+
   Future<void> _load() async {
     setState(() => _error = null);
+    _loadAttendance();
     try {
       final page = await AppScope.of(context).anecdotes.list(studentId: _learner.id);
       if (mounted) {
@@ -153,6 +166,7 @@ class _StudentScreenState extends State<StudentScreen> {
                 ]),
               ),
             ),
+            if (_attendance != null) _AttendanceCard(_attendance!),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text('Anecdotes${anecdotes == null ? '' : ' ($_total)'}', style: theme.textTheme.titleMedium),
@@ -177,6 +191,49 @@ class _StudentScreenState extends State<StudentScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Last 90 days of attendance: counts, rate, and each absence, late and excused day.
+class _AttendanceCard extends StatelessWidget {
+  const _AttendanceCard(this.data);
+
+  final Map<String, dynamic> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = data['counts'] as Map<String, dynamic>;
+    final rate = data['rate'] as num?;
+    final records = (data['records'] as List).cast<Map<String, dynamic>>();
+    final day = DateFormat('EEE, MMM d');
+    const labels = {'absent': 'Absent', 'late': 'Late', 'excused': 'Excused'};
+    return Card(
+      key: const Key('attendance-card'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: ExpansionTile(
+        title: const Text('Attendance (last 90 days)'),
+        subtitle: Text(
+          '${rate == null ? 'No roll calls yet' : '${(rate * 100).round()}% attended'}'
+          ' · ${c['absent']} absent · ${c['late']} late · ${c['excused']} excused',
+        ),
+        children: [
+          if (records.isEmpty) const ListTile(dense: true, title: Text('No absences, lates or excused days.')),
+          for (final r in records)
+            ListTile(
+              dense: true,
+              leading: Icon(
+                r['status'] == 'absent'
+                    ? Icons.close
+                    : r['status'] == 'late'
+                    ? Icons.schedule
+                    : Icons.event_busy,
+              ),
+              title: Text('${day.format(DateTime.parse(r['date'] as String))} · ${labels[r['status']] ?? r['status']}'),
+              subtitle: Text('${(r['period'] as String).replaceAll('_', ' ').toUpperCase()} · ${r['section'] ?? ''}'),
+            ),
+        ],
       ),
     );
   }

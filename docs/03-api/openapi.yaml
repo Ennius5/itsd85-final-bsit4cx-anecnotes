@@ -619,6 +619,28 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/students/{student}/attendance:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      tags: [Attendance]
+      operationId: studentAttendance
+      summary: One student's attendance history
+      description: "Roles: admin, guidance, or the adviser of a section the student is enrolled in (that section's records only). Counts every mark in the range (default: last 90 days); `records` lists only absences, lates and excused days, newest first."
+      x-roles: [admin, guidance, teacher]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Summary and non-present days.
+          content:
+            application/json:
+              example:
+                data: { from: "2026-09-01", to: "2026-11-30", counts: { present: 40, late: 2, absent: 3, excused: 0 }, rate: 0.933, records: [{ date: "2026-11-25", period: am, status: absent, section: "Grade 8 - Rizal" }] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   # ---------------------------------------------------------------- Attendance
   /api/v1/attendance-sessions:
     get:
