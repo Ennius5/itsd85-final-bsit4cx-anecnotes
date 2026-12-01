@@ -83,6 +83,13 @@ class StatsController extends Controller
                 return ['month' => $month, 'category' => $category, 'count' => $rows->count()];
             })->sortBy([['month', 'asc'], ['category', 'asc']])->values();
 
+        $flagsByMonth = BehaviorFlag::query()
+            ->when($filter, fn (Builder $q) => $q->whereHas('student.currentEnrollment', fn ($e) => $e->whereIn('section_id', $ids)))
+            ->get(['created_at'])
+            ->countBy(fn (BehaviorFlag $f) => $f->created_at->format('Y-m'))
+            ->sortKeys()
+            ->map(fn (int $n, string $month) => ['month' => $month, 'raised' => $n])->values();
+
         $flags = BehaviorFlag::query()
             ->when($filter, fn (Builder $q) => $q->whereHas('student.currentEnrollment', fn ($e) => $e->whereIn('section_id', $ids)))
             ->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
@@ -96,6 +103,8 @@ class StatsController extends Controller
             'section_id' => $sectionId,
             'sections' => $choices,
             /** pending = open; confirmed and dismissed = resolved */
+            /** Flags raised per month, for the trend line. */
+            'flags_by_month' => $flagsByMonth,
             'flags' => [
                 'pending' => (int) ($flags['pending'] ?? 0),
                 'confirmed' => (int) ($flags['confirmed'] ?? 0),

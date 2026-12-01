@@ -134,7 +134,7 @@ Advisers do everything in chapter 3, plus the tasks below for **their own sectio
 
 ### 4.4 Statistics
 
-Tap the **account icon**, then **Statistics**. The screen shows the attendance rate of your sections per month, anecdotes per category per month, and open versus resolved behavior flags. `[Screenshot 11: statistics]`
+Tap the **account icon**, then **Statistics**. Choose **All sections** or one section under **Show**, and how to draw it: **Pie** (the default), **Bar**, **Line** (trends per month) or **Table** (exact numbers). Three charts are shown: anecdote categories (last 30 days, or per month in the line view), attendance (all marks by status; rate per section in the bar view; rate per month in the line view), and behavior flags (open versus resolved; raised per month in the line view). Tap a slice, bar or point to see its value; each category keeps the same color in every view. `[Screenshot 11: statistics]`
 
 ---
 
